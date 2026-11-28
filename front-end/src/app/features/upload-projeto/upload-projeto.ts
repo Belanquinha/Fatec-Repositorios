@@ -25,6 +25,7 @@ import Quote from '@editorjs/quote';
 import ImageTool from '@editorjs/image';
 
 import { ProjetoService } from '../../core/services/projeto.service';
+import { BreadcrumbService } from '../../core/services/breadcrumb.service';
 import { HttpEventType } from '@angular/common/http';
 import {
   CursoOption,
@@ -79,6 +80,7 @@ function validarArquivoImagem(file: File): string | null {
 })
 export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
   private projetoService = inject(ProjetoService);
+  private breadcrumbService = inject(BreadcrumbService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
@@ -199,9 +201,17 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
   private carregarParaEdicao(id: string) {
     this.modoEdicao.set(true);
     this.erroMensagem.set(null);
+    this.breadcrumbService.definirTrilha([
+      { label: 'Início', url: '/' },
+      { label: 'Meu Perfil', url: '/perfil' },
+      { label: 'Editar Projeto' },
+    ]);
     this.projetoService.obterProjetoPorId(id).subscribe({
       next: (projeto) => {
         this.preencherFormulario(projeto);
+        if (projeto.titulo?.trim()) {
+          this.breadcrumbService.definirRotuloAtual(`Editar: ${projeto.titulo.trim()}`);
+        }
       },
       error: (err) => {
         console.error('Erro ao carregar projeto para edição:', err);

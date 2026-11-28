@@ -32,6 +32,7 @@ export class Header implements OnInit, OnDestroy {
   logado = signal(false);
   isAdmin = signal(false);
   usuario = signal<UsuarioLogado | null>(null);
+  estaNaTelaInicial = signal(true);
   private sessaoInicializada = false;
   private readonly themeService = inject(ThemeService);
   modoEscuro = this.themeService.modoEscuro;
@@ -71,15 +72,22 @@ export class Header implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.estaNaTelaInicial.set(this.ehTelaInicial(this.router.url));
     this.iniciarSessao();
     this.routerSubscription = this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe(() => {
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe((event) => {
+        this.estaNaTelaInicial.set(this.ehTelaInicial(event.urlAfterRedirects || event.url));
         this.fecharMenu();
         if (this.sessaoInicializada) {
           void this.carregarUsuario();
         }
       });
+  }
+
+  private ehTelaInicial(url: string): boolean {
+    const caminho = (url || '/').split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+    return caminho === '/' || caminho === '/catalogo-publico';
   }
 
   ngOnDestroy(): void {

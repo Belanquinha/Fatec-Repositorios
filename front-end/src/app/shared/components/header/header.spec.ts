@@ -1,10 +1,13 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { Header } from './header';
+
+@Component({ standalone: true, template: '' })
+class PaginaDummy {}
 
 describe('Header', () => {
   let component: Header;
@@ -28,7 +31,14 @@ describe('Header', () => {
 
     await TestBed.configureTestingModule({
       imports: [Header],
-      providers: [provideRouter([]), { provide: AuthService, useValue: authServiceDouble }],
+      providers: [
+        provideRouter([
+          { path: '', component: PaginaDummy },
+          { path: 'catalogo-publico', component: PaginaDummy },
+          { path: 'instituicoes', component: PaginaDummy },
+        ]),
+        { provide: AuthService, useValue: authServiceDouble },
+      ],
     }).compileComponents();
   });
 
@@ -89,6 +99,26 @@ describe('Header', () => {
     expect(btnTopo.getAttribute('href')).toBe('/entrar');
     expect(btnDrawer).not.toBeNull();
     expect(btnDrawer.getAttribute('href')).toBe('/entrar');
+  });
+
+  it('visitante vê o botão Entrar no topo apenas na tela inicial e mantém no menu lateral', async () => {
+    criarHeader();
+    await renderizar();
+
+    const router = TestBed.inject(Router);
+    expect(fixture.nativeElement.querySelector('[data-header-login]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-drawer-login]')).not.toBeNull();
+
+    await router.navigateByUrl('/instituicoes');
+    await renderizar();
+
+    expect(fixture.nativeElement.querySelector('[data-header-login]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-drawer-login]')).not.toBeNull();
+
+    await router.navigateByUrl('/catalogo-publico');
+    await renderizar();
+
+    expect(fixture.nativeElement.querySelector('[data-header-login]')).not.toBeNull();
   });
 
   it('deve refletir o estado de sessão depois que o MSAL inicializa', async () => {
@@ -200,7 +230,14 @@ describe('Header (drawer a11y, item 24)', () => {
 
     await TestBed.configureTestingModule({
       imports: [Header],
-      providers: [provideRouter([]), { provide: AuthService, useValue: authServiceDouble }],
+      providers: [
+        provideRouter([
+          { path: '', component: PaginaDummy },
+          { path: 'catalogo-publico', component: PaginaDummy },
+          { path: 'instituicoes', component: PaginaDummy },
+        ]),
+        { provide: AuthService, useValue: authServiceDouble },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Header);
@@ -311,7 +348,14 @@ describe('Header (modo escuro)', () => {
 
     await TestBed.configureTestingModule({
       imports: [Header],
-      providers: [provideRouter([]), { provide: AuthService, useValue: authServiceDouble }],
+      providers: [
+        provideRouter([
+          { path: '', component: PaginaDummy },
+          { path: 'catalogo-publico', component: PaginaDummy },
+          { path: 'instituicoes', component: PaginaDummy },
+        ]),
+        { provide: AuthService, useValue: authServiceDouble },
+      ],
     }).compileComponents();
 
     localStorage.removeItem('fatec-tema');
@@ -359,19 +403,9 @@ describe('Header (modo escuro)', () => {
     expect(component.estadoDoMenuAberto).toBe(true);
   });
 
-  it('permite alternar o modo escuro diretamente pelo botão rápido da barra superior', async () => {
+  it('não exibe botão de modo escuro na barra superior (fica apenas no drawer)', async () => {
     await estabilizar();
-    const btnTopo = fixture.nativeElement.querySelector(
-      '[data-header-theme-toggle]',
-    ) as HTMLButtonElement;
-    expect(btnTopo).not.toBeNull();
-    expect(btnTopo.getAttribute('aria-pressed')).toBe('false');
-
-    btnTopo.click();
-    fixture.detectChanges();
-
-    expect(component.modoEscuro()).toBe(true);
-    expect(btnTopo.getAttribute('aria-pressed')).toBe('true');
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    const btnTopo = fixture.nativeElement.querySelector('[data-header-theme-toggle]');
+    expect(btnTopo).toBeNull();
   });
 });

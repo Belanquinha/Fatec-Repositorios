@@ -1,0 +1,44 @@
+@if (visivel()) {
+  <div class="border-b border-branco-600 bg-branco-50 md:block dark:border-cinza-400 dark:bg-cinza-600">
+    <nav
+      aria-label="Breadcrumb"
+      data-testid="breadcrumb-nav"
+      class="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 md:py-3.5 lg:px-8"
+    >
+      <ol class="flex flex-wrap items-center gap-1.5 text-sm md:gap-2 md:text-[15px] lg:text-base">
+        @for (item of itens(); track $index; let primeiro = $first; let ultimo = $last) {
+          @if (!primeiro) {
+            <li aria-hidden="true" class="flex items-center text-cinza-300 dark:text-branco-700">
+              <span class="material-symbols-outlined text-[18px] leading-none md:text-[20px]">chevron_right</span>
+            </li>
+          }
+
+          <li class="flex min-w-0 items-center">
+            @if (!ultimo && item.url) {
+              <a
+                [routerLink]="item.url"
+                class="-mx-1.5 inline-flex items-center gap-1.5 px-1.5 py-0.5 font-medium text-cinza-400 transition-colors hover:bg-branco-400/70 hover:text-cinza-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amarelo-500 dark:text-branco-700 dark:hover:bg-cinza-500/70 dark:hover:text-branco-500"
+              >
+                @if (primeiro) {
+                  <span class="material-symbols-outlined text-[18px] leading-none md:text-[20px]" aria-hidden="true">home</span>
+                }
+                <span class="truncate">{{ item.label }}</span>
+              </a>
+            } @else {
+              <span
+                aria-current="page"
+                [title]="item.label"
+                class="inline-flex max-w-[240px] items-center gap-1.5 truncate font-semibold text-cinza-600 sm:max-w-[420px] lg:max-w-[640px] dark:text-branco-500"
+              >
+                @if (primeiro) {
+                  <span class="material-symbols-outlined text-[18px] leading-none md:text-[20px]" aria-hidden="true">home</span>
+                }
+                <span class="truncate">{{ item.label }}</span>
+              </span>
+            }
+          </li>
+        }
+      </ol>
+    </nav>
+  </div>
+}

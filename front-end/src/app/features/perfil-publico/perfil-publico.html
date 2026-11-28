@@ -1,16 +1,5 @@
 <div class="min-h-screen bg-branco-500 pb-16 dark:bg-cinza-700">
   <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-    <!-- Botão Voltar -->
-    <div class="mb-6">
-      <a
-        routerLink="/catalogo-publico"
-        class="inline-flex items-center gap-1.5 text-sm font-medium text-cinza-400 hover:text-cinza-600 dark:text-branco-700 dark:hover:text-branco-500"
-      >
-        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
-        <span>Voltar ao catálogo</span>
-      </a>
-    </div>
-
     @if (carregando()) {
       <div class="space-y-6">
         <div class="h-44 animate-pulse rounded-none border border-branco-600 bg-branco-50 dark:border-cinza-400 dark:bg-cinza-600"></div>

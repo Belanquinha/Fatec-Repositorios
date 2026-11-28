@@ -9,6 +9,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ProjetoService } from '../../core/services/projeto.service';
+import { BreadcrumbService } from '../../core/services/breadcrumb.service';
 import { PerfilPublicoUsuarioModel } from '../../core/models/projeto.model';
 import { CardProjeto } from '../../shared/components/card-projeto/card-projeto';
 
@@ -22,6 +23,7 @@ import { CardProjeto } from '../../shared/components/card-projeto/card-projeto';
 export class PerfilPublico implements OnInit {
   private route = inject(ActivatedRoute);
   private projetoService = inject(ProjetoService);
+  private breadcrumbService = inject(BreadcrumbService);
 
   perfil = signal<PerfilPublicoUsuarioModel | null>(null);
   carregando = signal<boolean>(true);
@@ -64,6 +66,7 @@ export class PerfilPublico implements OnInit {
       next: (dados) => {
         this.perfil.set(dados);
         this.carregando.set(false);
+        this.breadcrumbService.definirRotuloAtual(dados.nome);
       },
       error: () => {
         this.erro.set('Usuário não encontrado ou erro ao carregar os dados.');

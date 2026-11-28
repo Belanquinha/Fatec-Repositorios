@@ -9,6 +9,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ProjetoService } from '../../core/services/projeto.service';
+import { BreadcrumbService } from '../../core/services/breadcrumb.service';
 import { PerfilInstituicaoModel } from '../../core/models/projeto.model';
 import { CardProjeto } from '../../shared/components/card-projeto/card-projeto';
 
@@ -22,6 +23,7 @@ import { CardProjeto } from '../../shared/components/card-projeto/card-projeto';
 export class PerfilInstituicao implements OnInit {
   private route = inject(ActivatedRoute);
   private projetoService = inject(ProjetoService);
+  private breadcrumbService = inject(BreadcrumbService);
 
   perfil = signal<PerfilInstituicaoModel | null>(null);
   cursoFiltroId = signal<string | null>(null);
@@ -59,6 +61,7 @@ export class PerfilInstituicao implements OnInit {
       next: (dados) => {
         this.perfil.set(dados);
         this.carregando.set(false);
+        this.breadcrumbService.definirRotuloAtual(dados.nome);
       },
       error: () => {
         this.erro.set('Instituição não encontrada ou erro ao carregar os dados.');

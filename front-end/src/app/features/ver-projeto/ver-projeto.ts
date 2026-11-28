@@ -13,6 +13,7 @@ import { ProjetoService } from '../../core/services/projeto.service';
 import { ProjetoResponseModel } from '../../core/models/projeto.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { UsuarioLogado } from '../../core/auth/models/usuario-logado';
+import { BreadcrumbService } from '../../core/services/breadcrumb.service';
 import { mensagemErroAmigavel } from '../../core/utils/erro-http';
 
 /** Bloco mínimo do OutputData do Editor.js — só o que a tela precisa renderizar. */
@@ -33,6 +34,7 @@ export class VerProjeto implements OnInit {
   private route = inject(ActivatedRoute);
   private projetoService = inject(ProjetoService);
   private authService = inject(AuthService);
+  private breadcrumbService = inject(BreadcrumbService);
 
   projeto = signal<ProjetoResponseModel | null>(null);
   carregando = signal(true);
@@ -226,6 +228,15 @@ export class VerProjeto implements OnInit {
       next: (proj) => {
         this.projeto.set(proj);
         this.carregando.set(false);
+        if (this.modoAvaliacao()) {
+          this.breadcrumbService.definirTrilha([
+            { label: 'Início', url: '/' },
+            { label: 'Meu Perfil', url: '/perfil' },
+            { label: proj.titulo || 'Projeto' },
+          ]);
+        } else {
+          this.breadcrumbService.definirRotuloAtual(proj.titulo);
+        }
       },
       error: (err) => {
         console.error('Erro ao carregar projeto:', err);
