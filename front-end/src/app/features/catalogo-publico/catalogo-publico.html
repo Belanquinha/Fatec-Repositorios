@@ -202,12 +202,48 @@
             <!-- Grade de Projetos com Sucesso -->
             @else {
                 <div class="grid-projetos">
-                    @for (proj of projetosFiltrados(); track proj.id) {
+                    @for (proj of projetosPaginados(); track proj.id) {
                         <a [routerLink]="['/ver-projeto', proj.id]" class="card-link" [attr.aria-label]="'Ver detalhes de ' + proj.titulo">
                             <app-card-projeto [projeto]="proj"></app-card-projeto>
                         </a>
                     }
                 </div>
+
+                @if (totalPaginas() > 1) {
+                    <nav class="paginacao" aria-label="Paginação do catálogo de projetos">
+                        <div class="paginacao-controles">
+                            <button
+                                type="button"
+                                class="pagina-btn"
+                                [disabled]="paginaAtual() === 1"
+                                (click)="irParaPagina(paginaAtual() - 1)"
+                            >
+                                Anterior
+                            </button>
+
+                            @for (pagina of paginasVisiveis(); track pagina) {
+                                <button
+                                    type="button"
+                                    class="pagina-num"
+                                    [class.pagina-ativa]="pagina === paginaAtual()"
+                                    [attr.aria-current]="pagina === paginaAtual() ? 'page' : null"
+                                    (click)="irParaPagina(pagina)"
+                                >
+                                    {{ pagina }}
+                                </button>
+                            }
+
+                            <button
+                                type="button"
+                                class="pagina-btn"
+                                [disabled]="paginaAtual() === totalPaginas()"
+                                (click)="irParaPagina(paginaAtual() + 1)"
+                            >
+                                Próximo
+                            </button>
+                        </div>
+                    </nav>
+                }
             }
         </div>
     </section>

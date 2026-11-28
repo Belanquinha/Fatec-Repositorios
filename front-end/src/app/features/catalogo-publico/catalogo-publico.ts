@@ -34,6 +34,22 @@ export class CatalogoPublico implements OnInit {
   projetosFiltrados = signal<ProjetoResponseModel[]>([]);
   instituicoes = signal<InstituicaoOption[]>([]);
 
+  readonly itensPorPagina = 15;
+  paginaAtual = signal<number>(1);
+
+  totalPaginas = computed(() =>
+    Math.max(1, Math.ceil(this.projetosFiltrados().length / this.itensPorPagina)),
+  );
+
+  projetosPaginados = computed(() => {
+    const inicio = (this.paginaAtual() - 1) * this.itensPorPagina;
+    return this.projetosFiltrados().slice(inicio, inicio + this.itensPorPagina);
+  });
+
+  paginasVisiveis = computed(() =>
+    Array.from({ length: this.totalPaginas() }, (_, i) => i + 1),
+  );
+
   termoBusca: string = '';
   instituicaoSelecionadaId: string = '';
   tagSelecionada: string = 'Todas';
@@ -158,6 +174,14 @@ export class CatalogoPublico implements OnInit {
         return bateTermo && bateInstituicao && bateTag;
       }),
     );
+    this.paginaAtual.set(1);
+  }
+
+  irParaPagina(pagina: number): void {
+    const destino = Math.max(1, Math.min(pagina, this.totalPaginas()));
+    if (destino === this.paginaAtual()) return;
+    this.paginaAtual.set(destino);
+    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
   }
 
   selecionarTag(tag: string): void {
