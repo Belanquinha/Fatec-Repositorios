@@ -111,7 +111,7 @@
             [class.dark:text-branco-500]="cursoFiltroId() !== null"
             class="rounded-none px-3.5 py-1.5 text-xs transition-colors hover:opacity-90"
           >
-            Todos os cursos ({{ inst.projetos.length }})
+            Todos os cursos ({{ totalProjetosInstituicao() }})
           </button>
 
           @for (curso of inst.cursos; track curso.id) {
@@ -141,11 +141,20 @@
             <h2 class="text-xl font-bold text-cinza-600 dark:text-branco-500">Projetos Publicados</h2>
           </div>
           <span class="text-xs text-cinza-400 dark:text-branco-700">
-            {{ projetosFiltrados().length }} {{ projetosFiltrados().length === 1 ? 'projeto encontrado' : 'projetos encontrados' }}
+            {{ totalProjetos() }} {{ totalProjetos() === 1 ? 'projeto encontrado' : 'projetos encontrados' }}
+            @if (totalPaginas() > 1) {
+              · Página {{ paginaAtual() + 1 }} de {{ totalPaginas() }}
+            }
           </span>
         </div>
 
-        @if (projetosFiltrados().length === 0) {
+        @if (carregandoProjetos()) {
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            @for (i of [1, 2, 3]; track i) {
+              <div class="h-64 animate-pulse rounded-none border border-branco-600 bg-branco-50 dark:border-cinza-400 dark:bg-cinza-600"></div>
+            }
+          </div>
+        } @else if (projetosFiltrados().length === 0) {
           <div class="rounded-none border border-dashed border-branco-600 bg-branco-50 p-12 text-center dark:border-cinza-400 dark:bg-cinza-600">
             <span class="material-symbols-outlined text-[48px] text-cinza-300 dark:text-branco-700">source_notes</span>
             <h3 class="mt-2 text-base font-semibold text-cinza-600 dark:text-branco-500">Nenhum projeto encontrado</h3>
@@ -171,6 +180,54 @@
               <app-card-projeto [projeto]="p"></app-card-projeto>
             }
           </div>
+
+          @if (totalPaginas() > 1) {
+            <nav
+              aria-label="Paginação de projetos da instituição"
+              class="mt-8 flex flex-wrap items-center justify-center gap-1.5"
+            >
+              <button
+                type="button"
+                (click)="irParaPagina(paginaAtual() - 1)"
+                [disabled]="paginaAtual() <= 0 || carregandoProjetos()"
+                class="inline-flex items-center gap-1 rounded-none border border-branco-600 bg-branco-50 px-3 py-1.5 text-xs font-semibold text-cinza-600 transition-colors hover:border-amarelo-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-cinza-400 dark:bg-cinza-600 dark:text-branco-500"
+              >
+                <span class="material-symbols-outlined text-[16px]">chevron_left</span>
+                <span>Anterior</span>
+              </button>
+
+              @for (pagina of paginasVisiveis(); track pagina) {
+                <button
+                  type="button"
+                  (click)="irParaPagina(pagina)"
+                  [disabled]="carregandoProjetos()"
+                  [attr.aria-current]="pagina === paginaAtual() ? 'page' : null"
+                  [class.bg-amarelo-500]="pagina === paginaAtual()"
+                  [class.border-amarelo-500]="pagina === paginaAtual()"
+                  [class.text-cinza-900]="pagina === paginaAtual()"
+                  [class.bg-branco-50]="pagina !== paginaAtual()"
+                  [class.border-branco-600]="pagina !== paginaAtual()"
+                  [class.text-cinza-600]="pagina !== paginaAtual()"
+                  [class.dark:bg-cinza-600]="pagina !== paginaAtual()"
+                  [class.dark:border-cinza-400]="pagina !== paginaAtual()"
+                  [class.dark:text-branco-500]="pagina !== paginaAtual()"
+                  class="min-w-[34px] rounded-none border px-2.5 py-1.5 text-xs font-semibold transition-colors hover:border-amarelo-500 disabled:opacity-60"
+                >
+                  {{ pagina + 1 }}
+                </button>
+              }
+
+              <button
+                type="button"
+                (click)="irParaPagina(paginaAtual() + 1)"
+                [disabled]="paginaAtual() >= totalPaginas() - 1 || carregandoProjetos()"
+                class="inline-flex items-center gap-1 rounded-none border border-branco-600 bg-branco-50 px-3 py-1.5 text-xs font-semibold text-cinza-600 transition-colors hover:border-amarelo-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-cinza-400 dark:bg-cinza-600 dark:text-branco-500"
+              >
+                <span>Próxima</span>
+                <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+              </button>
+            </nav>
+          }
         }
       </section>
     }

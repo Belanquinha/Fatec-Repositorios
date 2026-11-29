@@ -62,7 +62,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
         
         <!-- SIDEBAR DE NAVEGAÇÃO POR SEÇÕES -->
-        <aside class="bg-white border border-solid border-cinza-200 rounded-xl p-3 shadow-sm space-y-2 lg:sticky lg:top-8 overflow-hidden w-full box-border dark:bg-cinza-600 dark:border-cinza-400">
+        <aside class="hidden lg:block bg-white border border-solid border-cinza-200 rounded-xl p-3 shadow-sm space-y-2 lg:sticky lg:top-8 overflow-hidden w-full box-border dark:bg-cinza-600 dark:border-cinza-400">
           <p class="text-xs font-bold text-cinza-400 uppercase tracking-wider px-3 my-2 dark:text-branco-700">Seções do Projeto</p>
           
           <button type="button" 
@@ -549,7 +549,8 @@
                           <label class="block text-xs font-semibold text-cinza-600 dark:text-branco-600">Nome Completo</label>
                           <input type="text" 
                                  [(ngModel)]="member.nome" 
-                                 [attr.name]="'nome_' + idx"
+                                 [name]="'nome_' + member.id"
+                                 [attr.name]="'nome_' + member.id"
                                  placeholder="Nome do integrante"
                                  class="w-full px-3 py-2 text-sm rounded-lg border border-solid border-cinza-300 bg-white focus:border-amarelo-500 outline-none text-cinza-900 shadow-sm dark:border-cinza-400 dark:bg-cinza-600 dark:text-branco-50 dark:placeholder:text-branco-800">
                         </div>
@@ -559,7 +560,8 @@
                           <label class="block text-xs font-semibold text-cinza-600 dark:text-branco-600">Perfil do LinkedIn</label>
                           <input type="url" 
                                  [(ngModel)]="member.linkedin" 
-                                 [attr.name]="'linkedin_' + idx"
+                                 [name]="'linkedin_' + member.id"
+                                 [attr.name]="'linkedin_' + member.id"
                                  placeholder="https://linkedin.com/in/usuario"
                                  class="w-full px-3 py-2 text-sm rounded-lg border border-solid border-cinza-300 bg-white focus:border-amarelo-500 outline-none text-cinza-900 shadow-sm dark:border-cinza-400 dark:bg-cinza-600 dark:text-branco-50 dark:placeholder:text-branco-800">
                         </div>

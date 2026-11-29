@@ -378,3 +378,61 @@ describe('UploadProjeto (limites de imagem)', () => {
     expect(component.erroMensagem()).toContain('embutida');
   });
 });
+
+describe('UploadProjeto (Seção 4 - Integrantes e ngModel)', () => {
+  let component: UploadProjeto;
+  let fixture: ComponentFixture<UploadProjeto>;
+
+  const mockProjetoService = {
+    listarInstituicoes: () => of([]),
+    uploadImagem: () => of({ url: '/uploads/img.png', nomeArquivo: 'img.png' }),
+    criarProjeto: vi.fn(() => of({ id: '123', titulo: 'Teste' })),
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [UploadProjeto],
+      providers: [
+        provideHttpClient(withXhr()),
+        provideRouter([{ path: 'selecionar-modelo', children: [] }]),
+        { provide: ProjetoService, useValue: mockProjetoService },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UploadProjeto);
+    component = fixture.componentInstance;
+    component.secaoAtual = 4;
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  it('deve atualizar nome e linkedin do integrante via ngModel sem erro NG01352', async () => {
+    const inputNome: HTMLInputElement | null =
+      fixture.nativeElement.querySelector('input[name="nome_1"]');
+    const inputLinkedin: HTMLInputElement | null =
+      fixture.nativeElement.querySelector('input[name="linkedin_1"]');
+
+    expect(inputNome).toBeTruthy();
+    expect(inputLinkedin).toBeTruthy();
+
+    inputNome!.value = 'Gabriel Silva';
+    inputNome!.dispatchEvent(new Event('input'));
+    inputLinkedin!.value = 'https://linkedin.com/in/gabriel';
+    inputLinkedin!.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(component.integrantes[0].nome).toBe('Gabriel Silva');
+    expect(component.integrantes[0].linkedin).toBe(
+      'https://linkedin.com/in/gabriel',
+    );
+  });
+
+  it('deve gerar ids únicos ao remover e adicionar integrantes', () => {
+    component.removerIntegrante(0);
+    component.adicionarIntegrante();
+
+    const ids = component.integrantes.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

@@ -166,6 +166,11 @@ export interface PerfilInstituicaoModel {
   ativo: boolean;
   cursos: CursoOption[];
   projetos: ProjetoResponseModel[];
+  paginaAtual?: number;
+  tamanhoPagina?: number;
+  totalProjetos?: number;
+  totalPaginas?: number;
+  totalProjetosInstituicao?: number;
 }
 
 export interface PerfilPublicoUsuarioModel {

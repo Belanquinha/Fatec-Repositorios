@@ -27,7 +27,9 @@
 :root.dark .btn-voltar-perfil,
 :root.dark .auth-submit-btn,
 :root.dark header .btn-primario,
-:root.dark .ver-projeto-container .btn-primario {
+:root.dark .ver-projeto-container .btn-primario,
+:root.dark .btn-jogar,
+:root.dark .btn-modal-primario {
     color: #1D1E21;
 }
 
@@ -142,6 +144,27 @@
     color: var(--azul-200);
 }
 
+:root.dark .btn-linkedin {
+    background-color: rgba(105, 106, 213, 0.16);
+    border-color: rgba(169, 169, 231, 0.35);
+    color: var(--azul-200);
+}
+
+:root.dark .btn-linkedin:hover {
+    background-color: rgba(105, 106, 213, 0.28);
+    border-color: var(--azul-200);
+}
+
+:root.dark .detalhe-link:hover {
+    color: var(--azul-200);
+}
+
+:root.dark .modal-dica {
+    background-color: #241D02;
+    border-color: var(--amarelo-800);
+    color: #EFD78B;
+}
+
 :root.dark .highlight-title,
 :root.dark .icon-eyebrow,
 :root.dark .etapa-tag {
@@ -168,6 +191,7 @@
 }
 
 :root.dark .badge-rejeitado,
+:root.dark .badge-devolvido,
 :root.dark .badge-dominio-professor {
     background-color: #241D02;
     color: #EFD78B;

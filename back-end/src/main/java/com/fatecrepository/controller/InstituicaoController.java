@@ -14,12 +14,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @RestController
@@ -39,7 +41,9 @@ public class InstituicaoController {
     public ResponseEntity<List<InstituicaoResponse>> obterTodas() {
         log.info("GET /instituicoes");
         List<InstituicaoResponse> instituicoes = instituicaoService.obterTodas();
-        return ResponseEntity.ok(instituicoes);
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePublic())
+            .body(instituicoes);
     }
 
     @GetMapping("/{id}")
@@ -71,16 +75,19 @@ public class InstituicaoController {
 
     @GetMapping("/{id}/perfil")
     @Operation(summary = "Obter perfil público da instituição",
-        description = "Retorna os dados da instituição, cursos oferecidos e projetos aprovados vinculados a ela")
+        description = "Retorna os dados da instituição, cursos oferecidos e projetos aprovados paginados (com limite por página e filtro opcional por curso)")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Perfil retornado com sucesso"),
         @ApiResponse(responseCode = "404", description = "Instituição não encontrada"),
         @ApiResponse(responseCode = "500", description = "Erro interno do servidor")
     })
     public ResponseEntity<PerfilInstituicaoResponse> obterPerfil(
-        @Parameter(description = "ID da instituição") @PathVariable UUID id) {
-        log.info("GET /instituicoes/{}/perfil", id);
-        return ResponseEntity.ok(instituicaoService.obterPerfil(id));
+        @Parameter(description = "ID da instituição") @PathVariable UUID id,
+        @Parameter(description = "Número da página (0-indexada)") @RequestParam(defaultValue = "0") int page,
+        @Parameter(description = "Quantidade de projetos por página (mín. 1, máx. 50)") @RequestParam(defaultValue = "12") int size,
+        @Parameter(description = "ID do curso para filtrar os projetos") @RequestParam(required = false) UUID cursoId) {
+        log.info("GET /instituicoes/{}/perfil?page={}&size={}&cursoId={}", id, page, size, cursoId);
+        return ResponseEntity.ok(instituicaoService.obterPerfil(id, page, size, cursoId));
     }
 
     @PostMapping

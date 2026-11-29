@@ -20,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -84,6 +86,9 @@ abstract class ApiE2ETestSupport {
     @Autowired
     protected EmailVerificationCodeRepository verificationCodeRepository;
 
+    @Autowired(required = false)
+    protected CacheManager cacheManager;
+
     /**
      * O Boot 4 não auto-configura {@code RestTemplate} nesta combinação de jars,
      * então instanciamos direto.
@@ -123,6 +128,14 @@ abstract class ApiE2ETestSupport {
         cursoRepository.deleteAll();
         instituicaoRepository.deleteAll();
         userRepository.deleteAll();
+        if (cacheManager != null) {
+            cacheManager.getCacheNames().forEach(nome -> {
+                Cache cache = cacheManager.getCache(nome);
+                if (cache != null) {
+                    cache.clear();
+                }
+            });
+        }
     }
 
     // ------------------------------------------------------------------

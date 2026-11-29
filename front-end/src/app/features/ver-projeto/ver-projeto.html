@@ -6,14 +6,14 @@
     aria-busy="true"
     aria-label="Carregando projeto"
   >
-    <div class="skeleton-capa"></div>
     <div class="skeleton-corpo">
       <div class="skeleton-line skeleton-titulo"></div>
+      <div class="skeleton-line skeleton-meta"></div>
       <div class="skeleton-line skeleton-sub"></div>
       <div class="skeleton-line"></div>
       <div class="skeleton-line skeleton-curta"></div>
-      <div class="skeleton-line skeleton-meta"></div>
     </div>
+    <div class="skeleton-capa"></div>
   </div>
   } @else if (projetoNaoEncontrado()) {
   <!-- Estado: Não encontrado -->
@@ -50,86 +50,117 @@
   } @else if (projeto()) {
   <!-- Estado: Sucesso -->
   @let p = projeto()!;
-  <article class="detalhe-grid">
-    <!-- Coluna principal -->
-    <div class="coluna-principal">
-      @if (capaUrl()) {
-      <div class="frame-capa">
-        <img
-          [src]="capaUrl()"
-          [alt]="p.titulo"
-          class="imagem-capa"
-          (error)="onCapaError()"
-        />
-      </div>
-      }
-
-      <div class="bloco-titulo">
-        @if (p.estado) {
-        <span
-          class="badge-estado"
-          [class.badge-aprovado]="p.estado === 'APROVADO'"
-          [class.badge-aguardando]="p.estado === 'AGUARDANDO_APROVACAO' || p.estado === 'REENVIADO'"
-          [class.badge-rejeitado]="p.estado === 'REJEITADO'"
-          [class.badge-devolvido]="p.estado === 'ALTERACOES_SOLICITADAS'"
-        >
-          @if (p.estado === 'APROVADO') {
-          <span class="material-symbols-outlined badge-icone">verified</span>
-          <span>Aprovado</span>
-          } @else if (p.estado === 'REJEITADO') {
-          <span class="material-symbols-outlined badge-icone">cancel</span>
-          <span>Rejeitado</span>
-          } @else if (p.estado === 'ALTERACOES_SOLICITADAS') {
-          <span class="material-symbols-outlined badge-icone">undo</span>
-          <span>Devolvido para alteração</span>
-          } @else if (p.estado === 'REENVIADO') {
-          <span class="material-symbols-outlined badge-icone">forward</span>
-          <span>Reenviado para análise</span>
-          } @else {
-          <span class="material-symbols-outlined badge-icone"
-            >hourglass_top</span
-          >
-          <span>Aguardando aprovação</span>
-          }
-        </span>
+  <article class="detalhe-grid" [class.sem-midia]="!temCardMidia()">
+    <!-- Mídia e Ações (Topo no mobile, coluna direita superior no desktop) -->
+    @if (temCardMidia()) {
+    <div class="area-midia">
+      <div class="card-midia">
+        @if (capaUrl()) {
+        <div class="frame-capa">
+          <img
+            [src]="capaUrl()"
+            [alt]="p.titulo"
+            class="imagem-capa"
+            (error)="onCapaError()"
+          />
+        </div>
         }
+
+        @if (temRepositorio() || ehJogo()) {
+        <div class="acoes-midia">
+          @if (temRepositorio()) {
+          <a
+            [href]="p.linkRepositorio"
+            target="_blank"
+            rel="noopener"
+            class="btn-repositorio"
+          >
+            <span class="material-symbols-outlined">code</span>
+            <span>Ver repositório do projeto</span>
+            <span class="material-symbols-outlined icone-externo">open_in_new</span>
+          </a>
+          }
+
+          @if (ehJogo()) {
+            @if (isWindowsDesktop()) {
+            <button
+              type="button"
+              class="btn-jogar"
+              [disabled]="gerandoSessaoJogo()"
+              (click)="abrirAvisoSegurancaJogo()"
+              data-testid="btn-jogar"
+            >
+              <span class="material-symbols-outlined">play_arrow</span>
+              <span>
+                {{ gerandoSessaoJogo() ? 'Preparando...' : 'Jogar' }}
+                @if (tamanhoJogoFormatado() && !gerandoSessaoJogo()) {
+                  ({{ tamanhoJogoFormatado() }})
+                }
+              </span>
+            </button>
+            } @else {
+            <div class="aviso-plataforma" role="note" data-testid="aviso-plataforma">
+              <span class="material-symbols-outlined">desktop_windows</span>
+              <span>Disponível para Windows Desktop</span>
+            </div>
+            }
+            @if (erroSessaoJogo()) {
+            <p class="erro-sessao-jogo" role="alert">{{ erroSessaoJogo() }}</p>
+            }
+          }
+        </div>
+        }
+      </div>
+    </div>
+    }
+
+    <!-- Coluna principal (editorial: cabeçalho + Editor.js + Equipe) -->
+    <div class="area-principal">
+      <header class="bloco-titulo">
         <h1 class="titulo">{{ p.titulo || 'Projeto sem título' }}</h1>
+
+        @if (p.estado || p.criadoEm) {
+        <div class="titulo-meta">
+          @if (p.estado) {
+          <span
+            class="badge-estado"
+            [class.badge-aprovado]="p.estado === 'APROVADO'"
+            [class.badge-aguardando]="p.estado === 'AGUARDANDO_APROVACAO' || p.estado === 'REENVIADO'"
+            [class.badge-rejeitado]="p.estado === 'REJEITADO'"
+            [class.badge-devolvido]="p.estado === 'ALTERACOES_SOLICITADAS'"
+          >
+            @if (p.estado === 'APROVADO') {
+            <span class="material-symbols-outlined badge-icone">verified</span>
+            <span>Aprovado</span>
+            } @else if (p.estado === 'REJEITADO') {
+            <span class="material-symbols-outlined badge-icone">cancel</span>
+            <span>Rejeitado</span>
+            } @else if (p.estado === 'ALTERACOES_SOLICITADAS') {
+            <span class="material-symbols-outlined badge-icone">undo</span>
+            <span>Devolvido para alteração</span>
+            } @else if (p.estado === 'REENVIADO') {
+            <span class="material-symbols-outlined badge-icone">forward</span>
+            <span>Reenviado para análise</span>
+            } @else {
+            <span class="material-symbols-outlined badge-icone">hourglass_top</span>
+            <span>Aguardando aprovação</span>
+            }
+          </span>
+          }
+
+          @if (p.criadoEm) {
+          <span class="meta-publicacao">
+            <span class="material-symbols-outlined meta-icone">event_available</span>
+            <span>Publicado em {{ dataFormatada(p.criadoEm) }}</span>
+          </span>
+          }
+        </div>
+        }
+
         @if (p.descricaoCurta) {
         <p class="descricao-curta">{{ p.descricaoCurta }}</p>
         }
-        <div class="meta-linha">
-          @if (p.instituicaoNome) {
-          <span class="meta-item">
-            <span class="material-symbols-outlined meta-icone">school</span>
-            <a [routerLink]="['/instituicoes', p.instituicaoId]" class="hover:underline">{{ p.instituicaoNome }}</a>
-          </span>
-          } @if (p.cursoNome) {
-          <span class="meta-item">
-            <span class="material-symbols-outlined meta-icone">menu_book</span>
-            <span>{{ p.cursoNome }}</span>
-          </span>
-          } @if (p.anoPublicado) {
-          <span class="meta-item">
-            <span class="material-symbols-outlined meta-icone"
-              >calendar_month</span
-            >
-            <span>{{ p.anoPublicado }}</span>
-          </span>
-          } @if (p.autorNome) {
-          <span class="meta-item">
-            <span class="material-symbols-outlined meta-icone">person</span>
-            <a [routerLink]="['/usuarios', p.autorId]" class="hover:underline">{{ p.autorNome }}</a>
-          </span>
-          }
-        </div>
-        @if (tags().length > 0) {
-        <div class="tags-container">
-          @for (tag of tags(); track tag) {
-          <span class="tag-chip">{{ tag }}</span>
-          }
-        </div>
-        }
-      </div>
+      </header>
 
       @if (mostraMotivoRejeicao()) {
       <div class="painel-rejeicao" role="note">
@@ -153,72 +184,78 @@
 
       <!-- Conteúdo rico do Editor.js -->
       <section class="bloco-conteudo" aria-label="Conteúdo do projeto">
-        <h2 class="secao-titulo">Sobre o projeto</h2>
         @if (blocos().length > 0) {
         <div class="editorjs-render">
-          @for (bloco of blocos(); track $index) { @if (bloco.type === 'header')
-          { @if (bloco.data?.level === 2) {
-          <h2
-            class="ej-h2"
-            [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
-          ></h2>
-          } @else if (bloco.data?.level === 4) {
-          <h4
-            class="ej-h4"
-            [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
-          ></h4>
-          } @else {
-          <h3
-            class="ej-h3"
-            [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
-          ></h3>
-          } } @else if (bloco.type === 'paragraph') {
-          <p
-            class="ej-paragraph"
-            [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
-          ></p>
-          } @else if (bloco.type === 'list') { @if (listaOrdenada(bloco)) {
-          <ol class="ej-list">
-            @for (item of itensLista(bloco); track $index) {
-            <li [innerHTML]="item"></li>
+          @for (bloco of blocos(); track $index) {
+            @if (bloco.type === 'header') {
+              @if (bloco.data?.level === 2) {
+              <h2
+                class="ej-h2"
+                [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
+              ></h2>
+              } @else if (bloco.data?.level === 4) {
+              <h4
+                class="ej-h4"
+                [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
+              ></h4>
+              } @else {
+              <h3
+                class="ej-h3"
+                [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
+              ></h3>
+              }
+            } @else if (bloco.type === 'paragraph') {
+            <p
+              class="ej-paragraph"
+              [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
+            ></p>
+            } @else if (bloco.type === 'list') {
+              @if (listaOrdenada(bloco)) {
+              <ol class="ej-list">
+                @for (item of itensLista(bloco); track $index) {
+                <li [innerHTML]="item"></li>
+                }
+              </ol>
+              } @else {
+              <ul class="ej-list">
+                @for (item of itensLista(bloco); track $index) {
+                <li [innerHTML]="item"></li>
+                }
+              </ul>
+              }
+            } @else if (bloco.type === 'code') {
+            <pre class="ej-code"><code>{{ bloco.data?.code }}</code></pre>
+            } @else if (bloco.type === 'quote') {
+            <blockquote class="ej-quote">
+              <p [innerHTML]="$safeNavigationMigration(bloco.data?.text)"></p>
+              @if (bloco.data?.caption) {
+              <cite
+                [innerHTML]="$safeNavigationMigration(bloco.data?.caption)"
+              ></cite>
+              }
+            </blockquote>
+            } @else if (bloco.type === 'image') {
+              @if (urlImagemBloco(bloco)) {
+              <figure class="ej-image">
+                <img
+                  [src]="urlImagemBloco(bloco)"
+                  [alt]="legendaImagemBloco(bloco) || 'Imagem do projeto'"
+                  loading="lazy"
+                />
+                @if (legendaImagemBloco(bloco)) {
+                <figcaption [innerHTML]="legendaImagemBloco(bloco)"></figcaption>
+                }
+              </figure>
+              }
+            } @else if (bloco.type === 'delimiter') {
+            <hr class="ej-delimiter" />
+            } @else if (bloco.data?.text) {
+            <p
+              class="ej-paragraph"
+              [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
+            ></p>
             }
-          </ol>
-          } @else {
-          <ul class="ej-list">
-            @for (item of itensLista(bloco); track $index) {
-            <li [innerHTML]="item"></li>
-            }
-          </ul>
-          } } @else if (bloco.type === 'code') {
-          <pre class="ej-code"><code>{{ bloco.data?.code }}</code></pre>
-          } @else if (bloco.type === 'quote') {
-          <blockquote class="ej-quote">
-            <p [innerHTML]="$safeNavigationMigration(bloco.data?.text)"></p>
-            @if (bloco.data?.caption) {
-            <cite
-              [innerHTML]="$safeNavigationMigration(bloco.data?.caption)"
-            ></cite>
-            }
-          </blockquote>
-          } @else if (bloco.type === 'image') { @if (urlImagemBloco(bloco)) {
-          <figure class="ej-image">
-            <img
-              [src]="urlImagemBloco(bloco)"
-              [alt]="legendaImagemBloco(bloco) || 'Imagem do projeto'"
-              loading="lazy"
-            />
-            @if (legendaImagemBloco(bloco)) {
-            <figcaption [innerHTML]="legendaImagemBloco(bloco)"></figcaption>
-            }
-          </figure>
-          } } @else if (bloco.type === 'delimiter') {
-          <hr class="ej-delimiter" />
-          } @else if (bloco.data?.text) {
-          <p
-            class="ej-paragraph"
-            [innerHTML]="$safeNavigationMigration(bloco.data?.text)"
-          ></p>
-          } }
+          }
         </div>
         } @else if (conteudoTextoPuro()) {
         <p class="ej-paragraph">{{ conteudoTextoPuro() }}</p>
@@ -228,43 +265,83 @@
         </p>
         }
       </section>
+
+      <!-- Equipe de Desenvolvimento -->
+      <section class="bloco-equipe" aria-labelledby="equipe-titulo">
+        <h2 class="equipe-titulo" id="equipe-titulo">Equipe de Desenvolvimento</h2>
+        @if ((p.integrantes.length || 0) > 0) {
+        <p class="equipe-subtitulo">
+          Projeto concebido e desenvolvido pela equipe multidisciplinar abaixo:
+        </p>
+        <ul class="lista-integrantes">
+          @for (membro of p.integrantes; track membro.id || membro.nome; let idx = $index) {
+          <li class="integrante-item">
+            <div class="integrante-identidade">
+              <span
+                class="integrante-avatar"
+                [ngClass]="corAvatarIntegrante(idx)"
+                aria-hidden="true"
+              >
+                {{ (membro.nome || '?').charAt(0).toUpperCase() }}
+              </span>
+              <strong class="integrante-nome">{{ membro.nome }}</strong>
+            </div>
+            @if (membro.linkLinkedin) {
+            <a
+              [href]="membro.linkLinkedin"
+              target="_blank"
+              rel="noopener"
+              class="btn-linkedin"
+            >
+              <span class="material-symbols-outlined icone-linkedin">business_center</span>
+              <span>LinkedIn</span>
+            </a>
+            }
+          </li>
+          }
+        </ul>
+        } @else {
+        <p class="conteudo-vazio">Nenhum integrante informado.</p>
+        }
+      </section>
     </div>
 
-    <!-- Coluna lateral -->
-    <aside class="coluna-lateral">
-      <div class="card-lateral">
-        <h2 class="secao-titulo">Detalhes</h2>
+    <!-- Registro Acadêmico + Tags (Base no mobile, coluna direita inferior no desktop) -->
+    <aside class="area-meta">
+      <div class="card-registro">
+        <h2 class="registro-titulo">
+          <span class="material-symbols-outlined registro-icone" aria-hidden="true">description</span>
+          <span>Registro Acadêmico</span>
+        </h2>
         <dl class="lista-detalhes">
           @if (p.instituicaoNome) {
           <div class="detalhe-item">
-            <dt>Instituição</dt>
+            <dt>Instituição concedente</dt>
             <dd>
-              <a [routerLink]="['/instituicoes', p.instituicaoId]" class="hover:underline">{{ p.instituicaoNome }}</a>
+              <a [routerLink]="['/instituicoes', p.instituicaoId]" class="detalhe-link">{{ p.instituicaoNome }}</a>
             </dd>
           </div>
-          } @if (p.cursoNome) {
+          }
+          @if (p.cursoNome) {
           <div class="detalhe-item">
             <dt>Curso</dt>
             <dd>{{ p.cursoNome }}</dd>
           </div>
-          } @if (p.anoPublicado) {
+          }
+          @if (p.autorNome) {
           <div class="detalhe-item">
-            <dt>Ano</dt>
-            <dd>{{ p.anoPublicado }}</dd>
-          </div>
-          } @if (p.autorNome) {
-          <div class="detalhe-item">
-            <dt>Autor</dt>
+            <dt>Autor principal</dt>
             <dd>
-              <a [routerLink]="['/usuarios', p.autorId]" class="hover:underline">{{ p.autorNome }}</a>
+              <a [routerLink]="['/usuarios', p.autorId]" class="detalhe-link">{{ p.autorNome }}</a>
             </dd>
           </div>
-          } @if (p.nomeProfessorResponsavel) {
+          }
+          @if (p.nomeProfessorResponsavel) {
           <div class="detalhe-item">
-            <dt>Professor responsável</dt>
+            <dt>Professor orientador</dt>
             <dd>
               @if (p.professorResponsavelId) {
-                <a [routerLink]="['/usuarios', p.professorResponsavelId]" class="hover:underline">{{ p.nomeProfessorResponsavel }}</a>
+                <a [routerLink]="['/usuarios', p.professorResponsavelId]" class="detalhe-link">{{ p.nomeProfessorResponsavel }}</a>
               } @else {
                 <span>{{ p.nomeProfessorResponsavel }}</span>
               }
@@ -272,93 +349,20 @@
           </div>
           } @else {
           <div class="detalhe-item">
-            <dt>Professor responsável</dt>
+            <dt>Professor orientador</dt>
             <dd>Professor Convidado</dd>
-          </div>
-          } @if (p.criadoEm) {
-          <div class="detalhe-item">
-            <dt>Publicado em</dt>
-            <dd>{{ dataFormatada(p.criadoEm) }}</dd>
           </div>
           }
         </dl>
-        @if (ehJogo()) {
-          @if (isWindowsDesktop()) {
-            <button
-              type="button"
-              class="btn-jogar"
-              [disabled]="gerandoSessaoJogo()"
-              (click)="abrirAvisoSegurancaJogo()"
-              data-testid="btn-jogar"
-            >
-              <span class="material-symbols-outlined">play_arrow</span>
-              <span>
-                {{ gerandoSessaoJogo() ? 'Preparando...' : 'Jogar' }}
-                @if (tamanhoJogoFormatado() && !gerandoSessaoJogo()) {
-                  ({{ tamanhoJogoFormatado() }})
-                }
-              </span>
-            </button>
-          } @else {
-            <div class="aviso-plataforma" role="note" data-testid="aviso-plataforma">
-              <span class="material-symbols-outlined">desktop_windows</span>
-              <span>Disponível para Windows Desktop</span>
-            </div>
-          }
-          @if (erroSessaoJogo()) {
-            <p class="erro-sessao-jogo" role="alert">{{ erroSessaoJogo() }}</p>
-          }
-        }
-        @if (temRepositorio()) {
-        <a
-          [href]="p.linkRepositorio"
-          target="_blank"
-          rel="noopener"
-          class="link-repositorio"
-        >
-          <span class="material-symbols-outlined">code</span>
-          <span>Ver repositório</span>
-          <span class="material-symbols-outlined icone-externo"
-            >open_in_new</span
-          >
-        </a>
-        }
       </div>
 
-      <div class="card-lateral">
-        <h2 class="secao-titulo">
-          Integrantes ({{ p.integrantes.length || 0 }})
-        </h2>
-        @if ((p.integrantes.length || 0) > 0) {
-        <ul class="lista-integrantes">
-          @for (membro of p.integrantes; track membro.id || membro.nome) {
-          <li class="integrante-item">
-            <span class="integrante-avatar" aria-hidden="true">
-              {{ (membro.nome || '?').charAt(0).toUpperCase() }}
-            </span>
-            <div class="integrante-info">
-              <strong>{{ membro.nome }}</strong>
-              @if (membro.linkLinkedin) {
-              <a
-                [href]="membro.linkLinkedin"
-                target="_blank"
-                rel="noopener"
-                class="link-linkedin"
-              >
-                <span class="material-symbols-outlined icone-linkedin"
-                  >business_center</span
-                >
-                <span>LinkedIn</span>
-              </a>
-              }
-            </div>
-          </li>
-          }
-        </ul>
-        } @else {
-        <p class="conteudo-vazio">Nenhum integrante informado.</p>
+      @if (tags().length > 0) {
+      <div class="tags-container" aria-label="Palavras-chave">
+        @for (tag of tags(); track tag) {
+        <span class="tag-chip">{{ tag }}</span>
         }
       </div>
+      }
     </aside>
   </article>
 
@@ -377,71 +381,63 @@
     </div>
     }
     @if (!rejeicaoAberta() && !devolucaoAberta()) {
-        <div class="avaliacao-acoes">
-          <button
-            type="button"
-            class="btn-aprovar"
-            [disabled]="processandoAcao()"
-            (click)="aprovar()"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true"
-              >check_circle</span
-            >
-            <span>{{ processandoAcao() ? 'Aprovando…' : 'Aprovar projeto' }}</span>
-          </button>
-          <button
-            type="button"
-            class="btn-rejeitar"
-            [disabled]="processandoAcao()"
-            (click)="abrirRejeicao()"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true">cancel</span>
-            <span>Rejeitar</span>
-          </button>
-          <button
-            type="button"
-            class="btn-devolver"
-            [disabled]="processandoAcao()"
-            (click)="abrirDevolucao()"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true">undo</span>
-            <span>Devolver para alteração</span>
-          </button>
-        </div>
-        } @else if (devolucaoAberta()) {
-        <div class="avaliacao-rejeicao">
-          <label class="avaliacao-rotulo" for="motivo-devolucao"
-            >Motivo da devolução</label
-          >
-          <textarea
-            id="motivo-devolucao"
-            class="avaliacao-campo"
-            rows="3"
-            placeholder="Explique ao aluno o que ajustar antes de reenviar"
-            [value]="motivoDevolucaoCampo()"
-            (input)="motivoDevolucaoCampo.set($any($event.target).value)"
-          ></textarea>
-          <span class="avaliacao-acoes">
-            <button type="button" class="btn-rejeitar" (click)="fecharDevolucao()">
-              <span>Cancelar</span>
-            </button>
-            <button
-              type="button"
-              class="btn-aprovar"
-              [disabled]="processandoAcao()"
-              (click)="confirmarDevolucao()"
-            >
-              <span
-                >{{ processandoAcao() ? 'Devolvendo…' : 'Confirmar devolução' }}</span
-              >
-            </button>
-          </span>
-        </div>
-        } @else {
-    <div class="avaliacao-rejeicao">
-      <label class="avaliacao-rotulo" for="motivo-rejeicao"
-        >Motivo da rejeição</label
+    <div class="avaliacao-acoes">
+      <button
+        type="button"
+        class="btn-aprovar"
+        [disabled]="processandoAcao()"
+        (click)="aprovar()"
       >
+        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+        <span>{{ processandoAcao() ? 'Aprovando…' : 'Aprovar projeto' }}</span>
+      </button>
+      <button
+        type="button"
+        class="btn-rejeitar"
+        [disabled]="processandoAcao()"
+        (click)="abrirRejeicao()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">cancel</span>
+        <span>Rejeitar</span>
+      </button>
+      <button
+        type="button"
+        class="btn-devolver"
+        [disabled]="processandoAcao()"
+        (click)="abrirDevolucao()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">undo</span>
+        <span>Devolver para alteração</span>
+      </button>
+    </div>
+    } @else if (devolucaoAberta()) {
+    <div class="avaliacao-rejeicao">
+      <label class="avaliacao-rotulo" for="motivo-devolucao">Motivo da devolução</label>
+      <textarea
+        id="motivo-devolucao"
+        class="avaliacao-campo"
+        rows="3"
+        placeholder="Explique ao aluno o que ajustar antes de reenviar"
+        [value]="motivoDevolucaoCampo()"
+        (input)="motivoDevolucaoCampo.set($any($event.target).value)"
+      ></textarea>
+      <span class="avaliacao-acoes">
+        <button type="button" class="btn-rejeitar" (click)="fecharDevolucao()">
+          <span>Cancelar</span>
+        </button>
+        <button
+          type="button"
+          class="btn-aprovar"
+          [disabled]="processandoAcao()"
+          (click)="confirmarDevolucao()"
+        >
+          <span>{{ processandoAcao() ? 'Devolvendo…' : 'Confirmar devolução' }}</span>
+        </button>
+      </span>
+    </div>
+    } @else {
+    <div class="avaliacao-rejeicao">
+      <label class="avaliacao-rotulo" for="motivo-rejeicao">Motivo da rejeição</label>
       <textarea
         id="motivo-rejeicao"
         class="avaliacao-campo"
@@ -460,10 +456,7 @@
           [disabled]="processandoAcao()"
           (click)="confirmarRejeicao()"
         >
-          <span
-            >{{ processandoAcao() ? 'Rejeitando…' : 'Confirmar rejeição'
-            }}</span
-          >
+          <span>{{ processandoAcao() ? 'Rejeitando…' : 'Confirmar rejeição' }}</span>
         </button>
       </span>
     </div>
@@ -471,16 +464,15 @@
   </section>
   } @else if (sucessoAvaliacao()) {
   <section class="avaliacao-sucesso" role="status">
-    <span class="material-symbols-outlined" aria-hidden="true"
-      >check_circle</span
-    >
+    <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
     <div>
       <strong>Avaliação registrada</strong>
       <p>{{ sucessoAvaliacao() }}</p>
     </div>
     <a routerLink="/perfil" class="btn-voltar-perfil">Voltar ao meu perfil</a>
   </section>
-  } }
+  }
+  }
 </div>
 
 <!-- Modal 1: Aviso de Segurança antes de executar o jogo -->

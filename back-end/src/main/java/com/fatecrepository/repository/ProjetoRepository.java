@@ -3,6 +3,8 @@ package com.fatecrepository.repository;
 import com.fatecrepository.model.Integrante;
 import com.fatecrepository.model.Projeto;
 import com.fatecrepository.model.ProjetoEstado;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -32,6 +34,16 @@ public interface ProjetoRepository extends JpaRepository<Projeto, UUID> {
 
     @EntityGraph(attributePaths = {"instituicao", "curso", "autor"})
     List<Projeto> findByInstituicaoIdAndEstadoOrderByCriadoEmDesc(UUID instituicaoId, ProjetoEstado estado);
+
+    @EntityGraph(attributePaths = {"instituicao", "curso", "autor"})
+    Page<Projeto> findByInstituicaoIdAndEstadoOrderByCriadoEmDesc(
+        UUID instituicaoId, ProjetoEstado estado, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"instituicao", "curso", "autor"})
+    Page<Projeto> findByInstituicaoIdAndEstadoAndCursoIdOrderByCriadoEmDesc(
+        UUID instituicaoId, ProjetoEstado estado, UUID cursoId, Pageable pageable);
+
+    long countByInstituicaoIdAndEstado(UUID instituicaoId, ProjetoEstado estado);
 
     @EntityGraph(attributePaths = {"instituicao", "curso", "autor"})
     List<Projeto> findByEstadoAndEmailProfessorResponsavelIgnoreCaseOrderByCriadoEmDesc(ProjetoEstado estado, String emailProfessorResponsavel);

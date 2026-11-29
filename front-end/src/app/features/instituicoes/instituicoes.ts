@@ -22,9 +22,12 @@ import { InstituicaoOption } from '../../core/models/projeto.model';
 export class Instituicoes implements OnInit {
   private projetoService = inject(ProjetoService);
 
+  readonly itensPorPagina = 18;
+
   todasInstituicoes = signal<InstituicaoOption[]>([]);
   termoBusca = signal<string>('');
   regiaoSelecionada = signal<string>('Todas');
+  paginaAtual = signal<number>(1);
   carregando = signal<boolean>(true);
   erro = signal<string | null>(null);
 
@@ -65,6 +68,31 @@ export class Instituicoes implements OnInit {
     });
   });
 
+  totalPaginas = computed(() =>
+    Math.max(1, Math.ceil(this.instituicoesFiltradas().length / this.itensPorPagina))
+  );
+
+  paginaSegura = computed(() => Math.min(this.paginaAtual(), this.totalPaginas()));
+
+  instituicoesPaginadas = computed(() => {
+    const inicio = (this.paginaSegura() - 1) * this.itensPorPagina;
+    return this.instituicoesFiltradas().slice(inicio, inicio + this.itensPorPagina);
+  });
+
+  indiceInicio = computed(() =>
+    this.instituicoesFiltradas().length === 0
+      ? 0
+      : (this.paginaSegura() - 1) * this.itensPorPagina + 1
+  );
+
+  indiceFim = computed(() =>
+    Math.min(this.paginaSegura() * this.itensPorPagina, this.instituicoesFiltradas().length)
+  );
+
+  paginasVisiveis = computed(() =>
+    Array.from({ length: this.totalPaginas() }, (_, i) => i + 1)
+  );
+
   ngOnInit(): void {
     this.carregarInstituicoes();
   }
@@ -89,8 +117,28 @@ export class Instituicoes implements OnInit {
     });
   }
 
+  atualizarBusca(termo: string): void {
+    this.termoBusca.set(termo);
+    this.paginaAtual.set(1);
+  }
+
+  atualizarRegiao(regiao: string): void {
+    this.regiaoSelecionada.set(regiao);
+    this.paginaAtual.set(1);
+  }
+
+  irParaPagina(pagina: number): void {
+    const alvo = Math.min(Math.max(1, pagina), this.totalPaginas());
+    if (alvo === this.paginaSegura()) return;
+    this.paginaAtual.set(alvo);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
   limparFiltros(): void {
     this.termoBusca.set('');
     this.regiaoSelecionada.set('Todas');
+    this.paginaAtual.set(1);
   }
 }

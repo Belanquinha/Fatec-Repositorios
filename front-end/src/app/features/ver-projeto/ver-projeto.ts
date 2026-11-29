@@ -68,6 +68,7 @@ export class VerProjeto implements OnInit {
 
   temRepositorio = computed(() => !!this.projeto()?.linkRepositorio?.trim());
   ehJogo = computed(() => this.projeto()?.tipoProjeto === 'JOGO' && !!this.projeto()?.temJogoExecutavel);
+  temCardMidia = computed(() => !!this.capaUrl() || this.temRepositorio() || this.ehJogo());
   tamanhoJogoFormatado = computed(() => {
     const bytes = this.projeto()?.arquivoJogoTamanhoBytes;
     if (!bytes) return '';
@@ -433,5 +434,10 @@ export class VerProjeto implements OnInit {
       month: 'short',
       year: 'numeric',
     });
+  }
+
+  corAvatarIntegrante(index: number): string {
+    const cores = ['azul', 'verde', 'amarelo', 'vermelho', 'escuro'];
+    return `avatar-${cores[index % cores.length]}`;
   }
 }

@@ -51,6 +51,21 @@ public class PerfilInstituicaoResponse {
     @Schema(description = "Cursos ativos oferecidos por esta instituição")
     private List<CursoResponse> cursos;
 
-    @Schema(description = "Projetos aprovados vinculados a esta instituição")
+    @Schema(description = "Projetos aprovados vinculados a esta instituição (paginados)")
     private List<ProjetoResponse> projetos;
+
+    @Schema(description = "Página atual dos projetos (0-indexada)")
+    private int paginaAtual;
+
+    @Schema(description = "Tamanho da página aplicada aos projetos")
+    private int tamanhoPagina;
+
+    @Schema(description = "Total de projetos para o filtro atual")
+    private long totalProjetos;
+
+    @Schema(description = "Total de páginas disponíveis para o filtro atual")
+    private int totalPaginas;
+
+    @Schema(description = "Total geral de projetos aprovados na instituição (independente do filtro de curso)")
+    private long totalProjetosInstituicao;
 }

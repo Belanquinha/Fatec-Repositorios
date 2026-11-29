@@ -184,12 +184,13 @@ test.describe('Catálogo Público e Instituições (Docker + Back-end real)', ()
     const regiaoFatec = fatec!.regiaoAdministrativa!;
 
     // -------------------------------------------------------------------------
-    // PASSO 1 (C6): /instituicoes exibe cards de Fatec
+    // PASSO 1 (C6): /instituicoes exibe cards de Fatec paginados (18 por página)
     // -------------------------------------------------------------------------
     await page.goto('/instituicoes');
 
     await expect(page.locator('h1')).toHaveText('Faculdades de Tecnologia de São Paulo');
-    await expect(page.locator('a[href="/instituicoes/' + fatec!.id + '"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('a[href^="/instituicoes/"]').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('a[href^="/instituicoes/"]')).toHaveCount(18);
     await expect(page.locator('text=Ver perfil e cursos').first()).toBeVisible();
 
     // -------------------------------------------------------------------------

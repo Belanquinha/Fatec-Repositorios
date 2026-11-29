@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, catchError, of, shareReplay, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   CursoOption,
@@ -27,18 +27,47 @@ import {
 export class ProjetoService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
+  private instituicoesCache$?: Observable<InstituicaoOption[]>;
 
   listarProjetosPublicos(): Observable<ProjetoResponseModel[]> {
     return this.http.get<ProjetoResponseModel[]>(`${this.apiUrl}/projetos/publicos`);
   }
 
   listarInstituicoes(): Observable<InstituicaoOption[]> {
-    return this.http.get<InstituicaoOption[]>(`${this.apiUrl}/instituicoes`);
+    if (!this.instituicoesCache$) {
+      this.instituicoesCache$ = this.http
+        .get<InstituicaoOption[]>(`${this.apiUrl}/instituicoes`)
+        .pipe(
+          shareReplay(1),
+          catchError((err) => {
+            this.instituicoesCache$ = undefined;
+            return throwError(() => err);
+          })
+        );
+    }
+    return this.instituicoesCache$;
   }
 
-  obterPerfilInstituicao(id: string): Observable<PerfilInstituicaoModel> {
+  limparCacheInstituicoes(): void {
+    this.instituicoesCache$ = undefined;
+  }
+
+  obterPerfilInstituicao(
+    id: string,
+    page = 0,
+    size = 12,
+    cursoId?: string | null
+  ): Observable<PerfilInstituicaoModel> {
+    const params: Record<string, string> = {
+      page: String(page),
+      size: String(size),
+    };
+    if (cursoId) {
+      params['cursoId'] = cursoId;
+    }
     return this.http.get<PerfilInstituicaoModel>(
-      `${this.apiUrl}/instituicoes/${encodeURIComponent(id)}/perfil`
+      `${this.apiUrl}/instituicoes/${encodeURIComponent(id)}/perfil`,
+      { params }
     );
   }
 

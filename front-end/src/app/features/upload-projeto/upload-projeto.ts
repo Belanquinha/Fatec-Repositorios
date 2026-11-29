@@ -738,7 +738,8 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
 
   // --- Integrantes Dinâmicos ---
   adicionarIntegrante() {
-    const novoId = this.integrantes.length + 1;
+    const novoId =
+      this.integrantes.reduce((max, item) => Math.max(max, item.id), 0) + 1;
     this.integrantes.push({
       id: novoId,
       nome: '',
