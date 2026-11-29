@@ -181,7 +181,7 @@
     flex: 1;
     gap: 0.25rem;
     padding: 1rem 1.25rem;
-    background-color: var(--branco-500);
+    background-color: #ffffff;
     border: 1px solid var(--cinza-100);
     border-top: 3px solid var(--amarelo-500);
     border-radius: 0 !important;

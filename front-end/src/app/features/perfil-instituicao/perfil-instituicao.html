@@ -177,7 +177,13 @@
         } @else {
           <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             @for (p of projetosFiltrados(); track p.id) {
-              <app-card-projeto [projeto]="p"></app-card-projeto>
+              <a
+                [routerLink]="['/ver-projeto', p.id]"
+                [attr.aria-label]="'Ver detalhes de ' + p.titulo"
+                class="block h-full no-underline text-inherit focus-visible:outline-[3px] focus-visible:outline-amarelo-500 focus-visible:outline-offset-2"
+              >
+                <app-card-projeto [projeto]="p" class="block h-full"></app-card-projeto>
+              </a>
             }
           </div>
 

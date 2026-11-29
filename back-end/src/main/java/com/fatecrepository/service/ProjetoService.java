@@ -42,6 +42,7 @@ public class ProjetoService {
     private final ProfessorInstituicaoRepository vinculoRepository;
     private final ResponseMapper responseMapper;
     private final NotificacaoProjetoService notificacaoProjetoService;
+    private final NotificacaoService notificacaoService;
     private final JogoStorageService jogoStorageService;
 
     @Transactional
@@ -80,6 +81,9 @@ public class ProjetoService {
         Projeto salvo = projetoRepository.save(projeto);
         log.info("Projeto criado com sucesso! ID: {}, Estado: {}", salvo.getId(), salvo.getEstado());
 
+        if (notificacaoService != null) {
+            notificacaoService.registrarProjetoSubmetido(salvo);
+        }
         registrarNotificacaoPosCommit(salvo);
 
         ProjetoResponse resp = responseMapper.toProjetoResponse(salvo);
@@ -135,6 +139,9 @@ public class ProjetoService {
         if (pacoteAnterior != null && !pacoteAnterior.equals(salvo.getArquivoJogoId())) {
             jogoStorageService.excluirPacotes(List.of(pacoteAnterior));
         }
+        if (notificacaoService != null) {
+            notificacaoService.registrarProjetoReenviado(salvo);
+        }
         log.info("Projeto {} reenviado pelo autor {}", projetoId, autorId);
 
         ProjetoResponse resp = responseMapper.toProjetoResponse(salvo);
@@ -170,6 +177,11 @@ public class ProjetoService {
 
         Projeto salvo = projetoRepository.save(projeto);
         log.info("Projeto {} devolvido pelo professor {} para ALTERACOES_SOLICITADAS", projetoId, professorId);
+
+        if (notificacaoService != null) {
+            notificacaoService.registrarProjetoDevolvido(salvo, salvo.getMotivoDevolucao());
+        }
+        registrarNotificacaoAvaliacaoPosCommit(salvo, professor, ProjetoEstado.ALTERACOES_SOLICITADAS, salvo.getMotivoDevolucao());
 
         ProjetoResponse resp = responseMapper.toProjetoResponse(salvo);
         preencherNomeProfessor(resp);
@@ -315,6 +327,10 @@ public class ProjetoService {
         projeto.setAtualizadoEm(LocalDateTime.now());
         Projeto salvo = projetoRepository.save(projeto);
         log.info("Projeto {} APROVADO pelo professor {}", projetoId, professorId);
+        if (notificacaoService != null) {
+            notificacaoService.registrarProjetoAprovado(salvo);
+        }
+        registrarNotificacaoAvaliacaoPosCommit(salvo, professor, ProjetoEstado.APROVADO, null);
         ProjetoResponse respAprovado = responseMapper.toProjetoResponse(salvo);
         preencherNomeProfessor(respAprovado);
         return respAprovado;
@@ -336,6 +352,10 @@ public class ProjetoService {
         projeto.setAtualizadoEm(LocalDateTime.now());
         Projeto salvo = projetoRepository.save(projeto);
         log.info("Projeto {} REJEITADO pelo professor {}", projetoId, professorId);
+        if (notificacaoService != null) {
+            notificacaoService.registrarProjetoRejeitado(salvo, salvo.getMotivoRejeicao());
+        }
+        registrarNotificacaoAvaliacaoPosCommit(salvo, professor, ProjetoEstado.REJEITADO, salvo.getMotivoRejeicao());
         ProjetoResponse respRejeitado = responseMapper.toProjetoResponse(salvo);
         preencherNomeProfessor(respRejeitado);
         return respRejeitado;
@@ -542,6 +562,46 @@ public class ProjetoService {
                 @Override
                 public void afterCommit() {
                     notificacaoProjetoService.notificarProjetoSubmetido(dados);
+                }
+            });
+        }
+
+        /**
+         * Agenda o e-mail pós-commit para o autor do projeto quando avaliado
+         * (aprovado, devolvido para alterações ou recusado).
+         */
+        private void registrarNotificacaoAvaliacaoPosCommit(
+            Projeto projeto,
+            User professor,
+            ProjetoEstado resultado,
+            String motivo
+        ) {
+            if (notificacaoProjetoService == null) {
+                return;
+            }
+            if (projeto.getAutor() == null || projeto.getAutor().getEmail() == null
+                || projeto.getAutor().getEmail().isBlank()) {
+                return;
+            }
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                log.warn("Sem sincronização de transação ativa: notificação de avaliação do projeto {} não será disparada",
+                    projeto.getId());
+                return;
+            }
+            ProjetoAvaliadoNotificacao dados = new ProjetoAvaliadoNotificacao(
+                projeto.getId(),
+                projeto.getTitulo(),
+                projeto.getInstituicao() != null ? projeto.getInstituicao().getNome() : null,
+                projeto.getAutor().getEmail(),
+                projeto.getAutor().getNome(),
+                professor != null ? professor.getNome() : null,
+                resultado,
+                motivo
+            );
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    notificacaoProjetoService.notificarProjetoAvaliado(dados);
                 }
             });
         }

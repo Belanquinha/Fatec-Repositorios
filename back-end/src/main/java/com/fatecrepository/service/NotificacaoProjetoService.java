@@ -46,4 +46,28 @@ public class NotificacaoProjetoService {
                 notificacao.projetoId(), statusHttp, e.getMessage(), e);
         }
     }
+
+    /**
+     * Disparo assíncrono (pós-commit) para notificar o autor sobre o resultado da
+     * avaliação do projeto (aprovado, devolvido para alterações ou recusado).
+     */
+    @Async("notificacaoExecutor")
+    public void notificarProjetoAvaliado(ProjetoAvaliadoNotificacao notificacao) {
+        if (notificacao == null || notificacao.emailAutor() == null || notificacao.emailAutor().isBlank()) {
+            return;
+        }
+        if (!sender.habilitado()) {
+            log.warn("Notificação de e-mail desligada (app.resend.api-key ausente): avaliação do projetoId={} segue sem e-mail ao autor",
+                notificacao.projetoId());
+            return;
+        }
+        try {
+            sender.enviarAvaliacao(notificacao);
+        } catch (Exception e) {
+            Integer statusHttp = e instanceof NotificacaoEnvioException n ? n.getStatusHttp() : null;
+            log.error("Falha (sem retry) ao notificar o autor sobre avaliação do projeto {}: "
+                    + "resultado={}, statusHttp={}, mensagem={}",
+                notificacao.projetoId(), notificacao.resultado(), statusHttp, e.getMessage(), e);
+        }
+    }
 }

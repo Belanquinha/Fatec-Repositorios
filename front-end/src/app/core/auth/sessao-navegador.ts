@@ -17,6 +17,7 @@ export interface SessaoBackend {
   nome?: string;
   email?: string;
   fotoUrl?: string;
+  descricao?: string;
   role?: string;
 }
 
@@ -28,6 +29,7 @@ const CHAVES = [
   'usuarioNome',
   'usuarioEmail',
   'usuarioFoto',
+  'usuarioDescricao',
   'usuarioRole',
 ] as const;
 
@@ -49,8 +51,45 @@ export function gravarSessao(dados: unknown): void {
   if (sessao.id) window.localStorage.setItem('usuarioId', sessao.id);
   if (sessao.nome) window.localStorage.setItem('usuarioNome', sessao.nome);
   if (sessao.email) window.localStorage.setItem('usuarioEmail', sessao.email);
-  if (sessao.fotoUrl) window.localStorage.setItem('usuarioFoto', sessao.fotoUrl);
+  if (sessao.fotoUrl) {
+    window.localStorage.setItem('usuarioFoto', sessao.fotoUrl);
+  } else {
+    window.localStorage.removeItem('usuarioFoto');
+  }
+  if (sessao.descricao) {
+    window.localStorage.setItem('usuarioDescricao', sessao.descricao);
+  } else {
+    window.localStorage.removeItem('usuarioDescricao');
+  }
   if (sessao.role) window.localStorage.setItem('usuarioRole', sessao.role);
+}
+
+/** Atualiza localmente nome, foto e descrição após edição do perfil. */
+export function atualizarDadosPerfilSessao(dados: {
+  nome?: string | null;
+  fotoUrl?: string | null;
+  descricao?: string | null;
+}): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  if (dados.nome && dados.nome.trim()) {
+    window.localStorage.setItem('usuarioNome', dados.nome.trim());
+  }
+  if (dados.fotoUrl !== undefined) {
+    if (dados.fotoUrl && dados.fotoUrl.trim()) {
+      window.localStorage.setItem('usuarioFoto', dados.fotoUrl.trim());
+    } else {
+      window.localStorage.removeItem('usuarioFoto');
+    }
+  }
+  if (dados.descricao !== undefined) {
+    if (dados.descricao && dados.descricao.trim()) {
+      window.localStorage.setItem('usuarioDescricao', dados.descricao.trim());
+    } else {
+      window.localStorage.removeItem('usuarioDescricao');
+    }
+  }
 }
 
 /** Descarta a identidade guardada no navegador. */

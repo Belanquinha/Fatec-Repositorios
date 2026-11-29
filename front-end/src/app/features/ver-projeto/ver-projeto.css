@@ -177,7 +177,7 @@
 
 @media (min-width: 1024px) {
     .detalhe-grid {
-        grid-template-columns: minmax(0, 1.42fr) minmax(22rem, 1fr);
+        grid-template-columns: minmax(0, 1.42fr) minmax(22rem, .8fr);
         grid-template-rows: auto 1fr;
         grid-template-areas:
             "principal midia"
@@ -201,7 +201,7 @@
     grid-area: principal;
     display: flex;
     flex-direction: column;
-    gap: 2.75rem;
+    gap: 3.25rem;
     min-width: 0;
 }
 
@@ -281,13 +281,13 @@
     font-size: 1.125rem;
     line-height: 1.65;
     color: var(--cinza-400);
-    margin: 1.75rem 0 0 0;
+    margin: 1rem 0 0 0;
     max-width: none;
 }
 
 @media (min-width: 768px) {
     .descricao-curta {
-        font-size: 1.25rem;
+        font-size: 1.1rem;
     }
 }
 

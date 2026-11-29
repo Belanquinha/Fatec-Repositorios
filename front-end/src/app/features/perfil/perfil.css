@@ -16,6 +16,7 @@
   flex-direction: column;
   border-radius: 0;
   padding: 1.5rem;
+  padding-bottom: 0;
   width: 100%;
 }
 
@@ -84,6 +85,15 @@
 
 .perfil-instituicao {
   font-size: 0.875rem;
+}
+
+.perfil-descricao {
+  margin: 0.25rem 0 0.25rem;
+  max-width: 65ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--cinza-400);
+  overflow-wrap: break-word;
 }
 
 .perfil-stats {
@@ -1001,6 +1011,111 @@
 .exclusao-select:focus-visible {
   outline: 2px solid var(--vermelho-500, #d32f2f);
   outline-offset: 1px;
+}
+
+/* --- Modal "Editar perfil" --- */
+.modal-editar-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.editar-foto-bloco {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.editar-foto-preview {
+  flex: 0 0 84px;
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 0;
+  border: 1px solid var(--branco-600);
+  background: #0d0e0f;
+}
+
+.editar-foto-inicial {
+  font-size: 1.875rem;
+}
+
+.editar-foto-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.editar-foto-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.input-oculto {
+  display: none;
+}
+
+.editar-ajuda {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--cinza-300);
+}
+
+.editar-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.editar-rotulo-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.editar-rotulo {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cinza-500);
+}
+
+.editar-contador {
+  font-size: 0.75rem;
+  color: var(--cinza-300);
+}
+
+.editar-input,
+.editar-textarea {
+  width: 100%;
+  border: 1px solid var(--cinza-300);
+  border-radius: 0;
+  padding: 0.65rem 0.75rem;
+  font-size: 0.9375rem;
+  font-family: inherit;
+  color: var(--cinza-500);
+  background: var(--branco-50);
+  box-sizing: border-box;
+}
+
+.editar-textarea {
+  resize: vertical;
+  min-height: 96px;
+  line-height: 1.45;
+}
+
+.editar-input:focus,
+.editar-textarea:focus {
+  outline: 2px solid var(--vermelho-500);
+  border-color: var(--vermelho-500);
 }
 
 @keyframes modal-fade {

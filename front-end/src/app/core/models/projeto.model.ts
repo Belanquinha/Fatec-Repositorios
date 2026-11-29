@@ -178,7 +178,25 @@ export interface PerfilPublicoUsuarioModel {
   nome: string;
   role: 'ALUNO' | 'PROFESSOR' | 'ADMIN';
   fotoUrl?: string;
+  descricao?: string | null;
   instituicoes: InstituicaoOption[];
   projetos: ProjetoResponseModel[];
+}
+
+export interface MeuPerfilModel {
+  id: string;
+  nome: string;
+  email: string;
+  role: string;
+  fotoUrl?: string | null;
+  descricao?: string | null;
+  criadoEm?: string;
+  atualizadoEm?: string;
+}
+
+export interface AtualizarPerfilPayload {
+  nome: string;
+  descricao?: string | null;
+  fotoUrl?: string | null;
 }
 

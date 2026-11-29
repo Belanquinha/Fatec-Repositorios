@@ -11,6 +11,7 @@ import { environment } from '../../../environments/environment';
 import { UsuarioLogado } from './models/usuario-logado';
 import {
   SessaoBackend,
+  atualizarDadosPerfilSessao,
   gravarSessao,
   lerChave,
   lerTokenValido,
@@ -131,7 +132,8 @@ export class AuthService {
       return null;
     }
 
-    const foto = lerChave('usuarioFoto');
+    const fotoRaw = lerChave('usuarioFoto');
+    const descricao = lerChave('usuarioDescricao');
     const role = lerChave('usuarioRole');
     // O id é opcional de propósito: uma sessão gravada antes desta chave existir
     // (ou um payload que não a trouxe) continua apresentando nome/e-mail. Quem
@@ -139,15 +141,27 @@ export class AuthService {
     // simplesmente não mostra a ação em vez de inventar autoria.
     const id = lerChave('usuarioId');
 
+    const fotoResolvida = resolverUrlAvatar(fotoRaw);
+
     const usuario: UsuarioLogado = {
       id: id || undefined,
       nome,
       email,
-      foto: foto || undefined,
+      foto: fotoResolvida,
+      ...(descricao ? { descricao } : {}),
       role: role || undefined,
     };
     this.usuarioAtual.set(usuario);
     return usuario;
+  }
+
+  atualizarPerfilSessao(dados: {
+    nome?: string | null;
+    fotoUrl?: string | null;
+    descricao?: string | null;
+  }): UsuarioLogado | null {
+    atualizarDadosPerfilSessao(dados);
+    return this.sincronizarSessao();
   }
 
   async obterUsuarioLogado(): Promise<UsuarioLogado | null> {
@@ -352,6 +366,15 @@ export class AuthService {
 
     return dados as T;
   }
+}
+
+function resolverUrlAvatar(raw: string | null): string | undefined {
+  if (!raw) return undefined;
+  const limpa = raw.trim();
+  if (!limpa) return undefined;
+  if (/^(https?:\/\/|data:|blob:)/i.test(limpa)) return limpa;
+  if (limpa.startsWith('/uploads/')) return `${environment.apiUrl}${limpa}`;
+  return limpa;
 }
 
 function extrairMensagemErro(dados: any, padrao: string): string {

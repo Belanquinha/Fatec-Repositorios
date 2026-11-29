@@ -22,10 +22,16 @@ public class AuthResponse {
     private String nome;
     private String email;
     private String fotoUrl;
+    private String descricao;
     private String role;
+
+    public AuthResponse(UUID id, String accessToken, String tokenType, long expiresInSeconds,
+                        String nome, String email, String fotoUrl, String role) {
+        this(id, accessToken, tokenType, expiresInSeconds, nome, email, fotoUrl, null, role);
+    }
 
     public AuthResponse(String accessToken, String tokenType, long expiresInSeconds,
                         String nome, String email, String fotoUrl, String role) {
-        this(null, accessToken, tokenType, expiresInSeconds, nome, email, fotoUrl, role);
+        this(null, accessToken, tokenType, expiresInSeconds, nome, email, fotoUrl, null, role);
     }
 }

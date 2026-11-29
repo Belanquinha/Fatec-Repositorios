@@ -3,6 +3,7 @@ package com.fatecrepository.service;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fatecrepository.config.ResendProperties;
+import com.fatecrepository.model.ProjetoEstado;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -76,6 +77,36 @@ public class ResendEmailSender implements NotificacaoEmailSender {
         }
     }
 
+    @Override
+    public void enviarAvaliacao(ProjetoAvaliadoNotificacao notificacao) {
+        if (notificacao == null || notificacao.emailAutor() == null
+            || notificacao.emailAutor().isBlank()) {
+            throw new IllegalArgumentException("Notificação de avaliação sem destinatário");
+        }
+
+        String destinatario = resolverDestinatario(notificacao.emailAutor());
+        EmailRequest corpo = montarRequisicaoAvaliacao(destinatario, notificacao);
+
+        try {
+            var resposta = restClient.post()
+                .uri(URL_API)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + props.getApiKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corpo)
+                .retrieve()
+                .toBodilessEntity();
+
+            log.info("E-mail de avaliação enviado: projetoId={}, resultado={}, destinatario={}, status={}",
+                notificacao.projetoId(), notificacao.resultado(), destinatario, resposta.getStatusCode().value());
+        } catch (RestClientException e) {
+            log.error("Falha ao enviar e-mail de avaliação do projeto {} para {}: {}",
+                notificacao.projetoId(), destinatario, e.getMessage());
+            throw new NotificacaoEnvioException(
+                "Provedor de e-mail recusou/falhou a notificação de avaliação do projeto " + notificacao.projetoId(),
+                extrairStatus(e), e);
+        }
+    }
+
     /**
      * Desenvolvimento: redireciona a entrega para a caixa do desenvolvedor, porque
      * a conta de teste do professor não tem caixa acessível. Em produção este
@@ -115,6 +146,75 @@ public class ResendEmailSender implements NotificacaoEmailSender {
             n.dataSubmissao() == null ? "" : n.dataSubmissao().format(DATA_FORMATO),
             urlBaseFrontEnd,
             urlBaseFrontEnd);
+
+        return new EmailRequest(props.getRemetente(), destinatario, assunto, html);
+    }
+
+    private EmailRequest montarRequisicaoAvaliacao(String destinatario, ProjetoAvaliadoNotificacao n) {
+        String titulo = n.titulo() == null ? "" : n.titulo();
+        String saudacao = (n.nomeAutor() != null && !n.nomeAutor().isBlank())
+            ? "Olá, " + escaparHtml(n.nomeAutor().trim()) + ","
+            : "Olá,";
+        String baseUrl = props.getUrlBaseFrontEnd() == null ? "" : props.getUrlBaseFrontEnd().replaceAll("/+$", "");
+        String urlProjeto = n.projetoId() != null
+            ? baseUrl + "/ver-projeto/" + n.projetoId()
+            : baseUrl;
+        String urlEscapada = escaparHtml(urlProjeto);
+
+        String assunto;
+        String resumo;
+        String blocoMotivo = "";
+        String chamadaAcao;
+
+        if (n.resultado() == ProjetoEstado.APROVADO) {
+            assunto = "Seu projeto foi aprovado: " + titulo;
+            resumo = "Seu projeto foi aprovado pelo professor responsável e já está publicado no repositório.";
+            chamadaAcao = "Acesse a plataforma para visualizar a publicação:";
+        } else if (n.resultado() == ProjetoEstado.ALTERACOES_SOLICITADAS) {
+            assunto = "Alterações solicitadas no seu projeto: " + titulo;
+            resumo = "Seu projeto foi devolvido pelo professor responsável para ajustes antes da aprovação.";
+            if (n.motivo() != null && !n.motivo().isBlank()) {
+                blocoMotivo = "<p><strong>Motivo informado pelo professor:</strong><br>"
+                    + escaparHtml(n.motivo().trim()) + "</p>";
+            }
+            chamadaAcao = "Entre na plataforma para revisar os comentários, editar e reenviar o projeto:";
+        } else {
+            assunto = "Seu projeto foi recusado: " + titulo;
+            resumo = "Seu projeto foi recusado pelo professor responsável.";
+            if (n.motivo() != null && !n.motivo().isBlank()) {
+                blocoMotivo = "<p><strong>Motivo informado pelo professor:</strong><br>"
+                    + escaparHtml(n.motivo().trim()) + "</p>";
+            }
+            chamadaAcao = "Entre na plataforma para conferir os detalhes:";
+        }
+
+        String linhaProfessor = (n.nomeProfessor() != null && !n.nomeProfessor().isBlank())
+            ? "<br><strong>Avaliador:</strong> " + escaparHtml(n.nomeProfessor().trim())
+            : "";
+
+        String html = """
+            <div style="font-family: Arial, sans-serif; font-size: 14px; color: #222;">
+              <p>%s</p>
+              <p>%s</p>
+              <p>
+                <strong>Título:</strong> %s<br>
+                <strong>Instituição:</strong> %s%s
+              </p>
+              %s
+              <p>%s</p>
+              <p><a href="%s">%s</a></p>
+              <p>Este é um aviso automático da plataforma Fatec Repositório.</p>
+            </div>
+            """.formatted(
+            saudacao,
+            resumo,
+            escaparHtml(titulo),
+            escaparHtml(n.nomeInstituicao() == null ? "" : n.nomeInstituicao()),
+            linhaProfessor,
+            blocoMotivo,
+            chamadaAcao,
+            urlEscapada,
+            urlEscapada);
 
         return new EmailRequest(props.getRemetente(), destinatario, assunto, html);
     }

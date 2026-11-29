@@ -5,6 +5,7 @@ import com.fatecrepository.model.Projeto;
 import com.fatecrepository.model.ProjetoEstado;
 import com.fatecrepository.model.User;
 import com.fatecrepository.repository.EmailVerificationCodeRepository;
+import com.fatecrepository.repository.NotificacaoRepository;
 import com.fatecrepository.repository.ProfessorInstituicaoRepository;
 import com.fatecrepository.repository.ProjetoRepository;
 import com.fatecrepository.repository.UserRepository;
@@ -41,6 +42,7 @@ public class UsuarioExclusaoService {
     private final ProjetoRepository projetoRepository;
     private final ProfessorInstituicaoRepository professorInstituicaoRepository;
     private final EmailVerificationCodeRepository emailVerificationCodeRepository;
+    private final NotificacaoRepository notificacaoRepository;
     private final ProjetoExclusaoService projetoExclusaoService;
 
     @Transactional
@@ -81,8 +83,9 @@ public class UsuarioExclusaoService {
             }
         }
 
-        // 3) Vínculos e códigos de verificação (dados de recuperação da conta).
+        // 3) Vínculos, notificações e códigos de verificação (dados de recuperação da conta).
         professorInstituicaoRepository.deleteByUsuarioId(usuarioId);
+        notificacaoRepository.deleteParaUsuario(usuarioId, email);
         if (email != null) {
             emailVerificationCodeRepository.deleteByEmail(email);
         }
@@ -93,6 +96,7 @@ public class UsuarioExclusaoService {
         usuario.setEmail(null);
         usuario.setSenhaHash(null);
         usuario.setFotoUrl(null);
+        usuario.setDescricao(null);
         usuario.setAtualizadoEm(LocalDateTime.now());
         userRepository.save(usuario);
 

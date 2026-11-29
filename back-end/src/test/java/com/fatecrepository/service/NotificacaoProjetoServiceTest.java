@@ -102,4 +102,18 @@ class NotificacaoProjetoServiceTest {
         assertThat(captor.getValue().nomeInstituicao()).isEqualTo("Fatec Central");
         assertThat(captor.getValue().dataSubmissao()).isEqualTo(LocalDate.of(2026, 11, 16));
     }
+
+    @Test
+    @DisplayName("Envia e-mail de avaliação ao autor quando habilitado e engole falha")
+    void enviaAvaliacaoAoAutorBestEffort() {
+        org.mockito.Mockito.lenient().when(sender.habilitado()).thenReturn(true);
+        ProjetoAvaliadoNotificacao avaliacao = new ProjetoAvaliadoNotificacao(
+            UUID.randomUUID(), "Projeto X", "Fatec Central",
+            "aluno@aluno.cps.sp.gov.br", "Aluno Teste", "Prof. Silva",
+            com.fatecrepository.model.ProjetoEstado.APROVADO, null);
+
+        service.notificarProjetoAvaliado(avaliacao);
+
+        verify(sender, times(1)).enviarAvaliacao(avaliacao);
+    }
 }

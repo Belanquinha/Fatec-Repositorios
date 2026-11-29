@@ -43,6 +43,9 @@ public class User {
     @Column(nullable = true)
     private String fotoUrl;
 
+    @Column(length = 250, nullable = true)
+    private String descricao;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime criadoEm = LocalDateTime.now();
 

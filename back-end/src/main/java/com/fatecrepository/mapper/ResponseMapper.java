@@ -22,6 +22,7 @@ public class ResponseMapper {
             user.getEmail(),
             user.getRole().getValue(),
             user.getFotoUrl(),
+            user.getDescricao(),
             user.getCriadoEm(),
             user.getAtualizadoEm()
         );
@@ -67,7 +68,12 @@ public class ResponseMapper {
     /** Sessão completa, com o id da conta que o front-end precisa para dono-de-card. */
     public AuthResponse toAuthResponse(UUID id, String token, long expiresInSeconds,
                                        String nome, String email, String fotoUrl, String role) {
-        return new AuthResponse(id, token, "Bearer", expiresInSeconds, nome, email, fotoUrl, role);
+        return new AuthResponse(id, token, "Bearer", expiresInSeconds, nome, email, fotoUrl, null, role);
+    }
+
+    public AuthResponse toAuthResponse(UUID id, String token, long expiresInSeconds,
+                                       String nome, String email, String fotoUrl, String descricao, String role) {
+        return new AuthResponse(id, token, "Bearer", expiresInSeconds, nome, email, fotoUrl, descricao, role);
     }
 
     public com.fatecrepository.dto.response.IntegranteResponse toIntegranteResponse(com.fatecrepository.model.Integrante integrante) {

@@ -123,6 +123,26 @@ export class Perfil implements OnInit, OnDestroy {
   @ViewChild('modalVinculos') modalVinculos!: ElementRef<HTMLElement>;
   /** Modal de exclusão: confirmação destrutiva antes do DELETE. */
   @ViewChild('modalExclusao') modalExclusao!: ElementRef<HTMLElement>;
+  /** Modal "Editar perfil" (nome, foto e descrição). */
+  modalEditarPerfilAberto = signal(false);
+  @ViewChild('modalEditarPerfil') modalEditarPerfil!: ElementRef<HTMLElement>;
+  @ViewChild('inputFotoPerfil') inputFotoPerfil?: ElementRef<HTMLInputElement>;
+  editarNome = signal('');
+  editarDescricao = signal('');
+  editarFotoUrl = signal<string | null>(null);
+  enviandoFotoPerfil = signal(false);
+  salvandoPerfil = signal(false);
+  erroEditarPerfil = signal<string | null>(null);
+  sucessoPerfil = signal<string | null>(null);
+  readonly LIMITE_NOME = 50;
+  readonly LIMITE_DESCRICAO = 250;
+  readonly TAMANHO_MAX_FOTO_BYTES = 10 * 1024 * 1024;
+  private readonly TIPOS_FOTO_PERMITIDOS = new Set([
+    'image/png',
+    'image/jpeg',
+    'image/jpg',
+    'image/webp',
+  ]);
   /** Foco a restaurar ao fechar o modal (o Tab volta para o botão). */
   private ultimoFocoAntesDoModal: HTMLElement | null = null;
   /** `overflow` do body antes da trava — restaurado ao fechar (não zerado). */
@@ -367,8 +387,27 @@ export class Perfil implements OnInit, OnDestroy {
   });
 
   /** Avatar quadrado com duas iniciais, como no mock. */
-  iniciais = computed(() => {
-    const nome = (this.usuario()?.nome ?? '').trim();
+  iniciais = computed(() => this.calcularIniciais(this.usuario()?.nome));
+
+  iniciaisEdicao = computed(() =>
+    this.calcularIniciais(this.editarNome() || this.usuario()?.nome),
+  );
+
+  previewFotoPerfil = computed(() => this.resolverUrlMidia(this.editarFotoUrl()));
+
+  podeSalvarPerfil = computed(() => {
+    const nome = this.editarNome().trim();
+    return (
+      !this.salvandoPerfil() &&
+      !this.enviandoFotoPerfil() &&
+      nome.length >= 2 &&
+      nome.length <= this.LIMITE_NOME &&
+      this.editarDescricao().length <= this.LIMITE_DESCRICAO
+    );
+  });
+
+  private calcularIniciais(nomeBruto?: string | null): string {
+    const nome = (nomeBruto ?? '').trim();
     if (!nome) {
       return '?';
     }
@@ -376,7 +415,7 @@ export class Perfil implements OnInit, OnDestroy {
     const primeira = partes[0].charAt(0);
     const segunda = partes.length > 1 ? partes[partes.length - 1].charAt(0) : '';
     return (primeira + segunda).toUpperCase();
-  });
+  }
 
   /** "Fatec Ipiranga / Fatec São Paulo" a partir dos vínculos do professor. */
   instituicoesResumo = computed(() => {
@@ -395,6 +434,7 @@ export class Perfil implements OnInit, OnDestroy {
       return;
     }
     this.usuario.set(logado);
+    this.carregarMeuPerfil();
 
     // Deep link opcional: /perfil?instituicoes=1 rola até a seção de vínculos.
     if (this.route.snapshot.queryParamMap.get('instituicoes') === '1') {
@@ -419,6 +459,38 @@ export class Perfil implements OnInit, OnDestroy {
       document.body.style.overflow = this.overflowAnteriorDoBodyModal;
       this.overflowAnteriorDoBodyModal = null;
     }
+  }
+
+  /** Sincroniza nome, foto e descrição direto do back-end para não depender de cache antigo. */
+  carregarMeuPerfil(): void {
+    if (typeof this.projetoService.obterMeuPerfil !== 'function') {
+      return;
+    }
+    this.projetoService.obterMeuPerfil().subscribe({
+      next: (dados) => {
+        const atual = this.usuario();
+        if (!atual) return;
+        const atualizado: UsuarioLogado = {
+          ...atual,
+          id: dados.id || atual.id,
+          nome: dados.nome || atual.nome,
+          email: dados.email || atual.email,
+          foto: this.resolverUrlMidia(dados.fotoUrl) || undefined,
+          descricao: dados.descricao || undefined,
+        };
+        this.usuario.set(atualizado);
+        if (typeof this.authService.atualizarPerfilSessao === 'function') {
+          this.authService.atualizarPerfilSessao({
+            nome: dados.nome,
+            fotoUrl: dados.fotoUrl ?? null,
+            descricao: dados.descricao ?? null,
+          });
+        }
+      },
+      error: (err) => {
+        console.warn('Não foi possível sincronizar os dados do perfil com o servidor:', err);
+      },
+    });
   }
 
   /** "Seus Projetos" em todos os estados; as abas fatiam no cliente. */
@@ -937,6 +1009,169 @@ export class Perfil implements OnInit, OnDestroy {
     this.restaurarFocoModal();
   }
 
+  // --- Modal "Editar perfil" (nome, foto e descrição) ---
+
+  abrirModalEditarPerfil(): void {
+    const u = this.usuario();
+    if (!u) return;
+    this.editarNome.set((u.nome ?? '').slice(0, this.LIMITE_NOME));
+    this.editarDescricao.set(this.sanitizarDescricao(u.descricao ?? ''));
+    this.editarFotoUrl.set(this.normalizarFotoParaApi(u.foto ?? null));
+    this.erroEditarPerfil.set(null);
+    this.modalEditarPerfilAberto.set(true);
+    if (
+      typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement
+    ) {
+      this.ultimoFocoAntesDoModal = document.activeElement;
+    }
+    this.aplicarTravaDeRolagemModal();
+    setTimeout(() => this.modalEditarPerfil?.nativeElement.focus(), 0);
+  }
+
+  fecharModalEditarPerfil(): void {
+    if (
+      !this.modalEditarPerfilAberto() ||
+      this.salvandoPerfil() ||
+      this.enviandoFotoPerfil()
+    ) {
+      return;
+    }
+    this.modalEditarPerfilAberto.set(false);
+    this.erroEditarPerfil.set(null);
+    this.aplicarTravaDeRolagemModal();
+    this.restaurarFocoModal();
+  }
+
+  acionarSeletorFoto(): void {
+    this.inputFotoPerfil?.nativeElement.click();
+  }
+
+  onSelecionarFotoPerfil(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const arquivo = input?.files?.[0];
+    if (input) {
+      input.value = '';
+    }
+    if (!arquivo) return;
+
+    this.erroEditarPerfil.set(null);
+
+    if (!this.TIPOS_FOTO_PERMITIDOS.has((arquivo.type || '').toLowerCase())) {
+      this.erroEditarPerfil.set(
+        'Formato não suportado. Envie uma imagem PNG, JPG ou WEBP.',
+      );
+      return;
+    }
+    if (arquivo.size > this.TAMANHO_MAX_FOTO_BYTES) {
+      this.erroEditarPerfil.set(
+        'A imagem excede o limite de 10 MB. Escolha um arquivo menor.',
+      );
+      return;
+    }
+
+    this.enviandoFotoPerfil.set(true);
+    this.projetoService.uploadImagem(arquivo).subscribe({
+      next: (resp) => {
+        this.enviandoFotoPerfil.set(false);
+        this.editarFotoUrl.set(resp.url);
+      },
+      error: (err) => {
+        console.error('Erro ao enviar foto de perfil:', err);
+        this.enviandoFotoPerfil.set(false);
+        this.erroEditarPerfil.set(
+          mensagemErroAmigavel(
+            err,
+            'Não foi possível enviar a foto de perfil. Tente novamente.',
+          ),
+        );
+      },
+    });
+  }
+
+  removerFotoPerfil(): void {
+    this.editarFotoUrl.set(null);
+    this.erroEditarPerfil.set(null);
+  }
+
+  onEditarDescricaoChange(valor: string): void {
+    this.editarDescricao.set(this.sanitizarDescricao(valor));
+  }
+
+  private sanitizarDescricao(valor: string): string {
+    return (valor ?? '')
+      .replace(/[\r\n]+/g, ' ')
+      .slice(0, this.LIMITE_DESCRICAO);
+  }
+
+  salvarPerfil(): void {
+    if (!this.podeSalvarPerfil()) {
+      return;
+    }
+    const nome = this.editarNome().trim();
+    const descricao = this.sanitizarDescricao(this.editarDescricao()).trim() || null;
+    const fotoUrl = this.normalizarFotoParaApi(this.editarFotoUrl());
+
+    this.salvandoPerfil.set(true);
+    this.erroEditarPerfil.set(null);
+    this.sucessoPerfil.set(null);
+
+    this.projetoService
+      .atualizarMeuPerfil({ nome, descricao, fotoUrl })
+      .subscribe({
+        next: (salvo) => {
+          this.salvandoPerfil.set(false);
+          const atual = this.usuario();
+          if (atual) {
+            this.usuario.set({
+              ...atual,
+              nome: salvo.nome,
+              foto: this.resolverUrlMidia(salvo.fotoUrl) || undefined,
+              descricao: salvo.descricao || undefined,
+            });
+          }
+          if (typeof this.authService.atualizarPerfilSessao === 'function') {
+            this.authService.atualizarPerfilSessao({
+              nome: salvo.nome,
+              fotoUrl: salvo.fotoUrl ?? null,
+              descricao: salvo.descricao ?? null,
+            });
+          }
+          this.fecharModalEditarPerfil();
+          this.sucessoPerfil.set('Perfil atualizado com sucesso.');
+          setTimeout(() => this.sucessoPerfil.set(null), 4000);
+        },
+        error: (err) => {
+          console.error('Erro ao atualizar perfil:', err);
+          this.salvandoPerfil.set(false);
+          this.erroEditarPerfil.set(
+            mensagemErroAmigavel(
+              err,
+              'Não foi possível salvar as alterações do perfil. Tente novamente.',
+            ),
+          );
+        },
+      });
+  }
+
+  private resolverUrlMidia(raw?: string | null): string {
+    const limpa = (raw ?? '').trim();
+    if (!limpa) return '';
+    if (/^(https?:\/\/|data:|blob:)/i.test(limpa)) return limpa;
+    if (limpa.startsWith('/uploads/')) return `${environment.apiUrl}${limpa}`;
+    return limpa;
+  }
+
+  private normalizarFotoParaApi(raw?: string | null): string | null {
+    const limpa = (raw ?? '').trim();
+    if (!limpa) return null;
+    const prefixoApi = `${environment.apiUrl}/uploads/`;
+    if (limpa.startsWith(prefixoApi)) {
+      return `/uploads/${limpa.slice(prefixoApi.length)}`;
+    }
+    return limpa;
+  }
+
   private restaurarFocoModal(): void {
     const alvo = this.ultimoFocoAntesDoModal;
     this.ultimoFocoAntesDoModal = null;
@@ -947,7 +1182,11 @@ export class Perfil implements OnInit, OnDestroy {
 
   private aplicarTravaDeRolagemModal(): void {
     if (typeof document === 'undefined') return;
-    if (this.modalVinculosAberto() || this.exclusao()) {
+    if (
+      this.modalVinculosAberto() ||
+      this.exclusao() ||
+      this.modalEditarPerfilAberto()
+    ) {
       if (this.overflowAnteriorDoBodyModal === null) {
         this.overflowAnteriorDoBodyModal = document.body.style.overflow;
       }
@@ -960,8 +1199,15 @@ export class Perfil implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    this.fecharEditarPerfilPorEscape();
     this.fecharExclusao();
     this.fecharModalVinculos();
+  }
+
+  private fecharEditarPerfilPorEscape(): void {
+    if (this.modalEditarPerfilAberto()) {
+      this.fecharModalEditarPerfil();
+    }
   }
 
   anunciarEmBreve(rotulo: string): void {

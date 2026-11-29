@@ -16,6 +16,7 @@ public class UsuarioResponse {
     private String email;
     private String role;
     private String fotoUrl;
+    private String descricao;
     private LocalDateTime criadoEm;
     private LocalDateTime atualizadoEm;
 }

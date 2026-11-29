@@ -28,6 +28,9 @@ public class PerfilPublicoUsuarioResponse {
     @Schema(description = "URL do avatar do usuário")
     private String fotoUrl;
 
+    @Schema(description = "Descrição / bio do usuário")
+    private String descricao;
+
     @Schema(description = "Instituições associadas (para professores)")
     private List<InstituicaoResponse> instituicoes;
 

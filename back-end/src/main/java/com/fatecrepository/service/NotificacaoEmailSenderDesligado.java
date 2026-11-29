@@ -21,6 +21,11 @@ public class NotificacaoEmailSenderDesligado implements NotificacaoEmailSender {
     }
 
     @Override
+    public void enviarAvaliacao(ProjetoAvaliadoNotificacao notificacao) {
+        // Nunca chamado: o serviço consulta habilitado() antes.
+    }
+
+    @Override
     public boolean habilitado() {
         return false;
     }

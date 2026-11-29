@@ -1,6 +1,25 @@
 /* Header renovado (Sally UX): Tailwind cuida do layout; aqui só transições de drawer + estados. */
 /* Geometria reta preservada (DESIGN.md §1.1): nada arredondado exceto avatar/foto de perfil. */
+header {
+  background-color: #ffffff;
+}
 
+/* Sobrescreve o `button { background: none; border: none; }` do reset global
+   para manter o mesmo hover/borda do link de perfil ao lado. */
+header button[data-notificacoes-toggle] {
+  border: 1px solid transparent;
+  background-color: transparent;
+}
+
+header button[data-notificacoes-toggle]:hover {
+  border-color: #dee0e3;
+  background-color: #f6f8fa;
+}
+
+:host-context(.dark) header button[data-notificacoes-toggle]:hover {
+  border-color: #4d4d50;
+  background-color: #202124;
+}
 nav#menu-lateral {
   transform: translateX(-100%);
   visibility: hidden;

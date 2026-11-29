@@ -4,6 +4,8 @@ import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { NotificacaoService } from '../../../core/services/notificacao.service';
+import { of } from 'rxjs';
 import { Header } from './header';
 
 @Component({ standalone: true, template: '' })
@@ -407,5 +409,140 @@ describe('Header (modo escuro)', () => {
     await estabilizar();
     const btnTopo = fixture.nativeElement.querySelector('[data-header-theme-toggle]');
     expect(btnTopo).toBeNull();
+  });
+});
+
+describe('Header — notificações', () => {
+  let fixture: ComponentFixture<Header>;
+  let component: Header;
+  let router: Router;
+  let authServiceDouble: {
+    quandoPronto: ReturnType<typeof vi.fn>;
+    inicializar: ReturnType<typeof vi.fn>;
+    obterUsuarioLogado: ReturnType<typeof vi.fn>;
+    logout: ReturnType<typeof vi.fn>;
+    isAdmin: ReturnType<typeof vi.fn>;
+  };
+  let notificacaoServiceDouble: {
+    listar: ReturnType<typeof vi.fn>;
+    marcarComoLida: ReturnType<typeof vi.fn>;
+    marcarTodasComoLidas: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(async () => {
+    authServiceDouble = {
+      quandoPronto: vi.fn().mockResolvedValue(undefined),
+      inicializar: vi.fn().mockResolvedValue(undefined),
+      obterUsuarioLogado: vi.fn().mockResolvedValue({
+        id: 'u1',
+        nome: 'Gabriel Belan',
+        email: 'gabriel@aluno.cps.sp.gov.br',
+        role: 'ALUNO',
+      }),
+      logout: vi.fn(),
+      isAdmin: vi.fn().mockReturnValue(false),
+    };
+    notificacaoServiceDouble = {
+      listar: vi.fn().mockReturnValue(
+        of({
+          naoLidas: 1,
+          itens: [
+            {
+              id: 'n1',
+              tipo: 'PROJETO_APROVADO',
+              titulo: 'Projeto aprovado!',
+              mensagem: 'Seu projeto "Fatec Repo" foi aprovado.',
+              projetoId: 'p-123',
+              projetoTitulo: 'Fatec Repo',
+              lida: false,
+              criadoEm: new Date().toISOString(),
+              lidaEm: null,
+            },
+          ],
+        }),
+      ),
+      marcarComoLida: vi.fn().mockReturnValue(
+        of({
+          id: 'n1',
+          tipo: 'PROJETO_APROVADO',
+          titulo: 'Projeto aprovado!',
+          mensagem: 'Seu projeto "Fatec Repo" foi aprovado.',
+          projetoId: 'p-123',
+          projetoTitulo: 'Fatec Repo',
+          lida: true,
+          criadoEm: new Date().toISOString(),
+          lidaEm: new Date().toISOString(),
+        }),
+      ),
+      marcarTodasComoLidas: vi.fn().mockReturnValue(of({ atualizadas: 1 })),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [Header],
+      providers: [
+        provideRouter([
+          { path: '', component: PaginaDummy },
+          { path: 'ver-projeto/:id', component: PaginaDummy },
+          { path: 'perfil', component: PaginaDummy },
+        ]),
+        { provide: AuthService, useValue: authServiceDouble },
+        { provide: NotificacaoService, useValue: notificacaoServiceDouble },
+      ],
+    }).compileComponents();
+
+    router = TestBed.inject(Router);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function montar(): Promise<void> {
+    fixture = TestBed.createComponent(Header);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    TestBed.inject(ApplicationRef).tick();
+    fixture.detectChanges();
+  }
+
+  it('exibe sino de notificações com badge para usuário logado e abre painel ao clicar', async () => {
+    await montar();
+
+    const botao = fixture.nativeElement.querySelector('[data-notificacoes-toggle]') as HTMLButtonElement;
+    const badge = fixture.nativeElement.querySelector('[data-notificacoes-badge]') as HTMLElement;
+
+    expect(botao).not.toBeNull();
+    expect(badge?.textContent?.trim()).toBe('1');
+
+    botao.click();
+    fixture.detectChanges();
+
+    const itens = fixture.nativeElement.querySelectorAll('[data-notificacao-item]');
+    expect(itens.length).toBe(1);
+    expect(itens[0].textContent).toContain('Projeto aprovado!');
+  });
+
+  it('marca como lida e navega para o projeto ao clicar em uma notificação', async () => {
+    await montar();
+    const navigateSpy = vi.spyOn(router, 'navigate');
+
+    (fixture.nativeElement.querySelector('[data-notificacoes-toggle]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-notificacao-item]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(notificacaoServiceDouble.marcarComoLida).toHaveBeenCalledWith('n1');
+    expect(component.naoLidas()).toBe(0);
+    expect(navigateSpy).toHaveBeenCalledWith(['/ver-projeto', 'p-123']);
+  });
+
+  it('não exibe sino de notificações para visitante deslogado', async () => {
+    authServiceDouble.obterUsuarioLogado.mockResolvedValue(null);
+    await montar();
+
+    expect(fixture.nativeElement.querySelector('[data-notificacoes-toggle]')).toBeNull();
+    expect(notificacaoServiceDouble.listar).not.toHaveBeenCalled();
   });
 });

@@ -21,6 +21,9 @@
             @if (isProfessor() && instituicoesResumo(); as resumo) {
               <p class="perfil-instituicao">{{ resumo }}</p>
             }
+            @if (u.descricao) {
+              <p class="perfil-descricao">{{ u.descricao }}</p>
+            }
             <ul class="perfil-stats" aria-label="Resumo da atividade">
               <li>
                 <span>{{ totalPublicados() }}</span>
@@ -47,21 +50,31 @@
             <span>Submeter Projeto</span>
           </a>
           }
-          <button type="button" class="btn btn-outline" (click)="irParaInstituicoes()">
-            <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
-            <span>Mudar Instituição</span>
-          </button>
-          <a
-            routerLink="/configuracoes"
+          @if (isProfessor()) {
+            <button type="button" class="btn btn-outline" (click)="irParaInstituicoes()">
+              <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+              <span>Mudar Instituição</span>
+            </button>
+          }
+          <button
+            type="button"
             class="btn btn-icone"
-            aria-label="Configurações"
-            title="Configurações"
+            (click)="abrirModalEditarPerfil()"
+            aria-label="Editar perfil"
+            title="Editar perfil"
           >
             <span class="material-symbols-outlined" aria-hidden="true">settings</span>
-          </a>
+          </button>
         </div>
       </div>
     </section>
+
+    @if (sucessoPerfil()) {
+      <p class="painel-sucesso" role="status">
+        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+        <span>{{ sucessoPerfil() }}</span>
+      </p>
+    }
 
     @if (erroContexto()) {
       <p class="alerta-contexto" role="alert">
@@ -625,6 +638,158 @@
               }
             </button>
           </div>
+        </div>
+      </div>
+    }
+
+    <!-- Modal "Editar perfil": nome, foto de perfil e descrição -->
+    @if (modalEditarPerfilAberto()) {
+      <div class="modal-overlay" (click)="fecharModalEditarPerfil()" aria-hidden="true">
+        <div
+          #modalEditarPerfil
+          class="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-editar-perfil-titulo"
+          tabindex="-1"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="modal-cabecalho">
+            <div>
+              <h2 class="modal-titulo" id="modal-editar-perfil-titulo">Editar perfil</h2>
+              <p class="modal-subtitulo">
+                Atualize seu nome, foto de perfil e descrição exibidos na plataforma.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="modal-fechar"
+              (click)="fecharModalEditarPerfil()"
+              aria-label="Fechar"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+
+          <form class="modal-editar-form" (ngSubmit)="salvarPerfil()">
+            <div class="modal-corpo">
+              @if (erroEditarPerfil()) {
+                <div class="painel-neutro" role="alert">
+                  <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                  <span>{{ erroEditarPerfil() }}</span>
+                </div>
+              }
+
+              <div class="editar-foto-bloco">
+                @if (previewFotoPerfil(); as preview) {
+                  <img [src]="preview" alt="Pré-visualização da foto de perfil" class="editar-foto-preview" />
+                } @else {
+                  <span class="editar-foto-preview avatar-inicial editar-foto-inicial" aria-hidden="true">
+                    {{ iniciaisEdicao() }}
+                  </span>
+                }
+
+                <div class="editar-foto-acoes">
+                  <input
+                    #inputFotoPerfil
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    class="input-oculto"
+                    (change)="onSelecionarFotoPerfil($event)"
+                    aria-label="Selecionar nova foto de perfil"
+                  />
+                  <div class="editar-foto-botoes">
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-compacto"
+                      [disabled]="enviandoFotoPerfil() || salvandoPerfil()"
+                      (click)="acionarSeletorFoto()"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+                      <span>{{ enviandoFotoPerfil() ? 'Enviando…' : 'Alterar foto' }}</span>
+                    </button>
+                    @if (previewFotoPerfil()) {
+                      <button
+                        type="button"
+                        class="btn btn-perigo btn-compacto"
+                        [disabled]="enviandoFotoPerfil() || salvandoPerfil()"
+                        (click)="removerFotoPerfil()"
+                      >
+                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                        <span>Remover</span>
+                      </button>
+                    }
+                  </div>
+                  <p class="editar-ajuda">PNG, JPG ou WEBP de até 10 MB.</p>
+                </div>
+              </div>
+
+              <div class="editar-campo">
+                <div class="editar-rotulo-linha">
+                  <label class="editar-rotulo" for="editar-perfil-nome">Nome</label>
+                  <span class="editar-contador" aria-live="polite">
+                    {{ editarNome().length }} / {{ LIMITE_NOME }}
+                  </span>
+                </div>
+                <input
+                  id="editar-perfil-nome"
+                  type="text"
+                  name="editarNome"
+                  class="editar-input"
+                  required
+                  minlength="2"
+                  [maxlength]="LIMITE_NOME"
+                  autocomplete="name"
+                  [ngModel]="editarNome()"
+                  (ngModelChange)="editarNome.set($event)"
+                  placeholder="Seu nome de exibição"
+                />
+              </div>
+
+              <div class="editar-campo">
+                <div class="editar-rotulo-linha">
+                  <label class="editar-rotulo" for="editar-perfil-descricao">Descrição</label>
+                  <span class="editar-contador" aria-live="polite">
+                    {{ editarDescricao().length }} / {{ LIMITE_DESCRICAO }}
+                  </span>
+                </div>
+                <textarea
+                  id="editar-perfil-descricao"
+                  name="editarDescricao"
+                  class="editar-textarea"
+                  rows="3"
+                  [maxlength]="LIMITE_DESCRICAO"
+                  [ngModel]="editarDescricao()"
+                  (ngModelChange)="onEditarDescricaoChange($event)"
+                  (keydown.enter)="$event.preventDefault()"
+                  placeholder="Conte um pouco sobre você, sua área de estudo ou interesses..."
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="modal-rodape">
+              <button
+                type="button"
+                class="btn btn-outline btn-compacto"
+                [disabled]="salvandoPerfil() || enviandoFotoPerfil()"
+                (click)="fecharModalEditarPerfil()"
+              >
+                <span>Cancelar</span>
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primario btn-compacto"
+                [disabled]="!podeSalvarPerfil()"
+              >
+                @if (salvandoPerfil()) {
+                  <span>Salvando…</span>
+                } @else {
+                  <span class="material-symbols-outlined" aria-hidden="true">save</span>
+                  <span>Salvar alterações</span>
+                }
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     }

@@ -133,4 +133,47 @@ class ResendEmailSenderTest {
         // Nenhuma expectativa registrada = nenhuma requisição feita.
         servidor.verify();
     }
+
+    @Test
+    @DisplayName("E-mail de aprovação vai para o aluno com link do projeto")
+    void enviaEmailAprovacaoParaAluno() {
+        UUID projetoId = UUID.randomUUID();
+        ProjetoAvaliadoNotificacao avaliacao = new ProjetoAvaliadoNotificacao(
+            projetoId, "Meu TCC", "Fatec Ipiranga",
+            "aluno@aluno.cps.sp.gov.br", "Gabriel", "Prof. Carlos",
+            com.fatecrepository.model.ProjetoEstado.APROVADO, null);
+
+        servidor.expect(requestTo(URL_API))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(jsonPath("$.to[0]").value("aluno@aluno.cps.sp.gov.br"))
+            .andExpect(jsonPath("$.subject").value("Seu projeto foi aprovado: Meu TCC"))
+            .andExpect(jsonPath("$.html").value(containsString("/ver-projeto/" + projetoId)))
+            .andExpect(jsonPath("$.html").value(containsString("Prof. Carlos")))
+            .andRespond(withSuccess());
+
+        sender.enviarAvaliacao(avaliacao);
+
+        servidor.verify();
+    }
+
+    @Test
+    @DisplayName("E-mail de devolução e recusa inclui o motivo escapado em HTML")
+    void enviaEmailDevolucaoComMotivoEscapado() {
+        UUID projetoId = UUID.randomUUID();
+        ProjetoAvaliadoNotificacao avaliacao = new ProjetoAvaliadoNotificacao(
+            projetoId, "Meu TCC", "Fatec Ipiranga",
+            "aluno@aluno.cps.sp.gov.br", "Gabriel", "Prof. Carlos",
+            com.fatecrepository.model.ProjetoEstado.ALTERACOES_SOLICITADAS, "Corrigir <tag> no resumo");
+
+        servidor.expect(requestTo(URL_API))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(jsonPath("$.to[0]").value("aluno@aluno.cps.sp.gov.br"))
+            .andExpect(jsonPath("$.subject").value("Alterações solicitadas no seu projeto: Meu TCC"))
+            .andExpect(jsonPath("$.html").value(containsString("Corrigir &lt;tag&gt; no resumo")))
+            .andRespond(withSuccess());
+
+        sender.enviarAvaliacao(avaliacao);
+
+        servidor.verify();
+    }
 }

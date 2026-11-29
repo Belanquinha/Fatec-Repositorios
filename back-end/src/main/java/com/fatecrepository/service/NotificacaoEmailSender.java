@@ -16,6 +16,13 @@ public interface NotificacaoEmailSender {
      */
     void enviar(ProjetoSubmetidoNotificacao notificacao);
 
+    /**
+     * Envia e-mail ao autor quando o projeto é aprovado, devolvido ou recusado.
+     */
+    default void enviarAvaliacao(ProjetoAvaliadoNotificacao notificacao) {
+        // Default no-op para compatibilidade com dublês de teste antigos.
+    }
+
     /** Se a integração está configurada (key presente). Desligada = não tenta enviar. */
     boolean habilitado();
 }

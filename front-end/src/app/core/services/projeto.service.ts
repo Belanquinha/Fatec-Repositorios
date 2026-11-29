@@ -3,6 +3,7 @@ import { HttpClient, HttpEvent } from '@angular/common/http';
 import { Observable, catchError, of, shareReplay, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AtualizarPerfilPayload,
   CursoOption,
   DevolverProjetoPayload,
   ExcluirProjetoPayload,
@@ -10,6 +11,7 @@ import {
   ExclusaoProjetoModel,
   InstituicaoOption,
   JogoUploadResponseModel,
+  MeuPerfilModel,
   PerfilInstituicaoModel,
   PerfilPublicoUsuarioModel,
   ProfessorDetalhe,
@@ -75,6 +77,14 @@ export class ProjetoService {
     return this.http.get<PerfilPublicoUsuarioModel>(
       `${this.apiUrl}/usuarios/${encodeURIComponent(id)}/perfil`
     );
+  }
+
+  obterMeuPerfil(): Observable<MeuPerfilModel> {
+    return this.http.get<MeuPerfilModel>(`${this.apiUrl}/usuarios/me`);
+  }
+
+  atualizarMeuPerfil(payload: AtualizarPerfilPayload): Observable<MeuPerfilModel> {
+    return this.http.put<MeuPerfilModel>(`${this.apiUrl}/usuarios/me`, payload);
   }
 
   listarCursosDaInstituicao(instituicaoId: string): Observable<CursoOption[]> {

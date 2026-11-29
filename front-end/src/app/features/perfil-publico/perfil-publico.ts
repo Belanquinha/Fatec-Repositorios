@@ -12,6 +12,7 @@ import { ProjetoService } from '../../core/services/projeto.service';
 import { BreadcrumbService } from '../../core/services/breadcrumb.service';
 import { PerfilPublicoUsuarioModel } from '../../core/models/projeto.model';
 import { CardProjeto } from '../../shared/components/card-projeto/card-projeto';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-perfil-publico',
@@ -45,6 +46,14 @@ export class PerfilPublico implements OnInit {
   });
 
   ehProfessor = computed(() => this.perfil()?.role === 'PROFESSOR');
+
+  fotoUrl = computed(() => {
+    const raw = (this.perfil()?.fotoUrl ?? '').trim();
+    if (!raw) return '';
+    if (/^(https?:\/\/|data:|blob:)/i.test(raw)) return raw;
+    if (raw.startsWith('/uploads/')) return `${environment.apiUrl}${raw}`;
+    return raw;
+  });
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {

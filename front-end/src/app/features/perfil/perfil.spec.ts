@@ -886,4 +886,109 @@ describe('Perfil — fase 2 (devolvidos, reenvio e removidos)', () => {
     expect(comp.mostrarAbaRemovidos()).toBe(false);
     expect(fx.nativeElement.textContent).not.toContain('Removidos');
   });
+
+  it('perfil de aluno não exibe o botão "Mudar Instituição"', async () => {
+    const { fx } = await configurar({
+      obterMeusProjetos: vi.fn().mockReturnValue(of([])),
+      listarProjetosRemovidos: vi.fn().mockReturnValue(of([])),
+    });
+
+    const texto = fx.nativeElement.textContent as string;
+    expect(texto).not.toContain('Mudar Instituição');
+  });
+
+  it('botão de engrenagem abre o modal "Editar perfil" e salva nome, foto e descrição', async () => {
+    const atualizarPerfilSessao = vi.fn();
+    const projetosMock = {
+      obterMeusProjetos: vi.fn().mockReturnValue(of([])),
+      listarProjetosRemovidos: vi.fn().mockReturnValue(of([])),
+      atualizarMeuPerfil: vi.fn().mockReturnValue(
+        of({
+          id: 'u-1',
+          nome: 'Maria Atualizada',
+          email: 'aluno.teste@aluno.cps.sp.gov.br',
+          role: 'ALUNO',
+          fotoUrl: '/uploads/nova-foto.png',
+          descricao: 'Estudante de DSM apaixonada por web.',
+        }),
+      ),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [Perfil],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            obterUsuarioLogado: vi.fn().mockResolvedValue({
+              id: 'u-1',
+              nome: 'Aluno Teste',
+              email: 'aluno.teste@aluno.cps.sp.gov.br',
+              role: 'ALUNO',
+              descricao: 'Bio inicial',
+            }),
+            atualizarPerfilSessao,
+          },
+        },
+        { provide: ProjetoService, useValue: projetosMock },
+      ],
+    }).compileComponents();
+
+    const fx = TestBed.createComponent(Perfil);
+    const comp = fx.componentInstance;
+    await fx.whenStable();
+    fx.detectChanges();
+
+    const botaoEngrenagem = fx.nativeElement.querySelector(
+      'button[aria-label="Editar perfil"]',
+    ) as HTMLButtonElement | null;
+    expect(botaoEngrenagem).toBeTruthy();
+    botaoEngrenagem!.click();
+    fx.detectChanges();
+
+    expect(comp.modalEditarPerfilAberto()).toBe(true);
+    expect(comp.editarNome()).toBe('Aluno Teste');
+    expect(comp.editarDescricao()).toBe('Bio inicial');
+
+    comp.editarNome.set('Maria Atualizada');
+    comp.editarDescricao.set('Estudante de DSM apaixonada por web.');
+    comp.editarFotoUrl.set('/uploads/nova-foto.png');
+    comp.salvarPerfil();
+    fx.detectChanges();
+
+    expect(projetosMock.atualizarMeuPerfil).toHaveBeenCalledWith({
+      nome: 'Maria Atualizada',
+      descricao: 'Estudante de DSM apaixonada por web.',
+      fotoUrl: '/uploads/nova-foto.png',
+    });
+    expect(atualizarPerfilSessao).toHaveBeenCalledWith({
+      nome: 'Maria Atualizada',
+      fotoUrl: '/uploads/nova-foto.png',
+      descricao: 'Estudante de DSM apaixonada por web.',
+    });
+    expect(comp.modalEditarPerfilAberto()).toBe(false);
+    expect(comp.usuario()?.nome).toBe('Maria Atualizada');
+    expect(comp.usuario()?.descricao).toBe('Estudante de DSM apaixonada por web.');
+  });
+
+  it('remove quebras de linha na descrição e respeita limites de 50 (nome) e 250 (descrição)', async () => {
+    const { comp } = await configurar({
+      obterMeusProjetos: vi.fn().mockReturnValue(of([])),
+      listarProjetosRemovidos: vi.fn().mockReturnValue(of([])),
+    });
+
+    comp.abrirModalEditarPerfil();
+    comp.onEditarDescricaoChange('Linha 1\nLinha 2\r\nLinha 3');
+    expect(comp.editarDescricao()).toBe('Linha 1 Linha 2 Linha 3');
+
+    comp.onEditarDescricaoChange('a'.repeat(300));
+    expect(comp.editarDescricao()).toHaveLength(250);
+
+    comp.editarNome.set('N'.repeat(51));
+    expect(comp.podeSalvarPerfil()).toBe(false);
+
+    comp.editarNome.set('N'.repeat(50));
+    expect(comp.podeSalvarPerfil()).toBe(true);
+  });
 });

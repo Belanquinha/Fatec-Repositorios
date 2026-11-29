@@ -354,6 +354,7 @@ public class LocalAuthService {
             user.getNome(),
             user.getEmail(),
             user.getFotoUrl(),
+            user.getDescricao(),
             user.getRole().name()
         );
     }

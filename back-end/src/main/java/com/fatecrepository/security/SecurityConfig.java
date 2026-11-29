@@ -84,8 +84,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/projetos/**").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/projetos/**").hasRole("PROFESSOR")
                 .requestMatchers(HttpMethod.GET, "/projetos/**").permitAll()
-                // Exclusão da própria conta (§4.6): autenticado; só a própria conta
+                // Perfil próprio e exclusão da própria conta (§4.6): autenticado; só a própria conta
                 // porque o id vem do token, não da URL.
+                .requestMatchers(HttpMethod.GET, "/usuarios/me").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/usuarios/me").authenticated()
                 .requestMatchers(HttpMethod.DELETE, "/usuarios/me").authenticated()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html", "/v3/api-docs").permitAll()
                 .requestMatchers("/error").permitAll()
