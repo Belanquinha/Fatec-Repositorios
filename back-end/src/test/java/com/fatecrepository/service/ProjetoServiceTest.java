@@ -216,4 +216,142 @@ class ProjetoServiceTest {
         assertThrows(BadRequestException.class, () -> projetoService.criar(request, autorId));
         verify(projetoRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("Deve lançar BadRequestException quando exceder 4 palavras-chave")
+    void deveLancarExcecaoQuandoExcederLimiteDePalavrasChave() {
+        UUID autorId = autor.getId();
+        UUID instituicaoId = instituicao.getId();
+        UUID cursoId = curso.getId();
+
+        ProjetoCreateRequest request = new ProjetoCreateRequest();
+        request.setTitulo("Projeto Teste");
+        request.setDescricaoCurta("Desc");
+        request.setInstituicaoId(instituicaoId);
+        request.setCursoId(cursoId);
+        request.setEmailProfessorResponsavel("prof@cps.sp.gov.br");
+        request.setPalavrasChave(List.of("Java", "Angular", "IA", "TCC", "Extra"));
+        request.setIntegrantes(List.of(new IntegranteRequest("Aluno", "aluno@fatec.sp.gov.br")));
+
+        when(userRepository.findById(autorId)).thenReturn(Optional.of(autor));
+        when(instituicaoRepository.findById(instituicaoId)).thenReturn(Optional.of(instituicao));
+        when(cursoRepository.findById(cursoId)).thenReturn(Optional.of(curso));
+        when(instituicaoCursoRepository.existsByInstituicaoIdAndCursoId(instituicaoId, cursoId)).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () -> projetoService.criar(request, autorId));
+        verify(projetoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Deve aceitar e-mail como contato do integrante e rejeitar formato inválido")
+    void deveValidarContatoIntegranteEmailOuLinkedin() {
+        UUID autorId = autor.getId();
+        UUID instituicaoId = instituicao.getId();
+        UUID cursoId = curso.getId();
+
+        ProjetoCreateRequest requestInvalido = new ProjetoCreateRequest();
+        requestInvalido.setTitulo("Projeto Teste");
+        requestInvalido.setDescricaoCurta("Desc");
+        requestInvalido.setInstituicaoId(instituicaoId);
+        requestInvalido.setCursoId(cursoId);
+        requestInvalido.setEmailProfessorResponsavel("prof@cps.sp.gov.br");
+        requestInvalido.setIntegrantes(List.of(new IntegranteRequest("Aluno", "texto-sem-formato")));
+
+        when(userRepository.findById(autorId)).thenReturn(Optional.of(autor));
+        when(instituicaoRepository.findById(instituicaoId)).thenReturn(Optional.of(instituicao));
+        when(cursoRepository.findById(cursoId)).thenReturn(Optional.of(curso));
+        when(instituicaoCursoRepository.existsByInstituicaoIdAndCursoId(instituicaoId, cursoId)).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () -> projetoService.criar(requestInvalido, autorId));
+
+        ProjetoCreateRequest requestEmail = new ProjetoCreateRequest();
+        requestEmail.setTitulo("Projeto Email");
+        requestEmail.setDescricaoCurta("Desc");
+        requestEmail.setInstituicaoId(instituicaoId);
+        requestEmail.setCursoId(cursoId);
+        requestEmail.setEmailProfessorResponsavel("prof@cps.sp.gov.br");
+        requestEmail.setPalavrasChave(List.of("Java", "Angular", "IA", "TCC"));
+        requestEmail.setIntegrantes(List.of(new IntegranteRequest("Aluno", "aluno@fatec.sp.gov.br")));
+
+        when(projetoRepository.save(any(Projeto.class))).thenAnswer(invocation -> {
+            Projeto p = invocation.getArgument(0);
+            p.setId(UUID.randomUUID());
+            return p;
+        });
+
+        ProjetoResponse resp = projetoService.criar(requestEmail, autorId);
+        assertEquals("aluno@fatec.sp.gov.br", resp.getIntegrantes().get(0).getLinkLinkedin());
+        assertEquals(4, resp.getPalavrasChave().size());
+    }
+
+    @Test
+    @DisplayName("Professor orientador pode devolver projeto já APROVADO para ALTERACOES_SOLICITADAS")
+    void devePermitirOrientadorDevolverProjetoJaAprovado() {
+        UUID projetoId = UUID.randomUUID();
+        UUID professorId = UUID.randomUUID();
+
+        User professor = new User();
+        professor.setId(professorId);
+        professor.setNome("Prof. Carlos");
+        professor.setEmail("carlos@cps.sp.gov.br");
+        professor.setRole(UserRole.PROFESSOR);
+
+        Projeto aprovado = new Projeto();
+        aprovado.setId(projetoId);
+        aprovado.setTitulo("Projeto Publicado");
+        aprovado.setEstado(ProjetoEstado.APROVADO);
+        aprovado.setEmailProfessorResponsavel("carlos@cps.sp.gov.br");
+        aprovado.setAutor(autor);
+        aprovado.setInstituicao(instituicao);
+        aprovado.setCurso(curso);
+
+        when(projetoRepository.findById(projetoId)).thenReturn(Optional.of(aprovado));
+        when(userRepository.findById(professorId)).thenReturn(Optional.of(professor));
+        when(userRepository.findByEmail("carlos@cps.sp.gov.br")).thenReturn(Optional.of(professor));
+        when(projetoRepository.save(any(Projeto.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProjetoResponse resp = projetoService.devolver(
+            projetoId,
+            professorId,
+            "Atualize o link do vídeo demonstrativo."
+        );
+
+        assertEquals("ALTERACOES_SOLICITADAS", resp.getEstado());
+        assertEquals("Atualize o link do vídeo demonstrativo.", resp.getMotivoDevolucao());
+        assertNotNull(resp.getDevolvidoEm());
+        assertEquals(professorId, aprovado.getDevolvidoPorId());
+    }
+
+    @Test
+    @DisplayName("Aprovar projeto limpa motivoDevolucao anterior para não vazar na vitrine")
+    void aprovarLimpaMotivoDevolucaoAnterior() {
+        UUID projetoId = UUID.randomUUID();
+        UUID professorId = UUID.randomUUID();
+
+        User professor = new User();
+        professor.setId(professorId);
+        professor.setNome("Prof. Carlos");
+        professor.setEmail("carlos@cps.sp.gov.br");
+        professor.setRole(UserRole.PROFESSOR);
+
+        Projeto reenviado = new Projeto();
+        reenviado.setId(projetoId);
+        reenviado.setTitulo("Projeto Reenviado");
+        reenviado.setEstado(ProjetoEstado.REENVIADO);
+        reenviado.setMotivoDevolucao("Ajuste anterior já corrigido");
+        reenviado.setEmailProfessorResponsavel("carlos@cps.sp.gov.br");
+        reenviado.setAutor(autor);
+        reenviado.setInstituicao(instituicao);
+        reenviado.setCurso(curso);
+
+        when(projetoRepository.findById(projetoId)).thenReturn(Optional.of(reenviado));
+        when(userRepository.findById(professorId)).thenReturn(Optional.of(professor));
+        when(userRepository.findByEmail("carlos@cps.sp.gov.br")).thenReturn(Optional.of(professor));
+        when(projetoRepository.save(any(Projeto.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProjetoResponse resp = projetoService.aprovar(projetoId, professorId);
+
+        assertEquals("APROVADO", resp.getEstado());
+        assertNull(resp.getMotivoDevolucao());
+    }
 }

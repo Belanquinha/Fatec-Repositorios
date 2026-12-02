@@ -258,7 +258,7 @@
             <a routerLink="/perfil" (click)="fecharMenu()" routerLinkActive="drawer-ativo"
               class="group flex items-center gap-3 border-l-4 border-transparent px-3 py-2.5 text-sm text-cinza-500 transition-colors hover:bg-branco-400 dark:text-branco-500 dark:hover:bg-cinza-400">
               @if (usuario()?.foto) {
-                <img class="h-5 w-5 rounded-none border border-amarelo-500 object-cover" [src]="usuario()!.foto" alt="" aria-hidden="true" />
+                <img class="h-5 w-5 rounded-none object-cover" [src]="usuario()!.foto" alt="" aria-hidden="true" />
               } @else {
                 <span class="material-symbols-outlined text-[20px] leading-none text-cinza-400 group-hover:text-cinza-500 dark:text-branco-600 dark:group-hover:text-branco-500">account_circle</span>
               }

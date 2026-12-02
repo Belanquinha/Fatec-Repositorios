@@ -66,6 +66,22 @@ export class VerProjeto implements OnInit {
 
   tags = computed(() => this.projeto()?.palavrasChave ?? []);
 
+  ehEmailContato(contato?: string | null): boolean {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((contato ?? '').trim());
+  }
+
+  hrefContatoIntegrante(contato?: string | null): string {
+    const limpo = (contato ?? '').trim();
+    if (!limpo) return '';
+    if (this.ehEmailContato(limpo)) {
+      return `mailto:${limpo}`;
+    }
+    if (/^https?:\/\//i.test(limpo)) {
+      return limpo;
+    }
+    return `https://${limpo}`;
+  }
+
   temRepositorio = computed(() => !!this.projeto()?.linkRepositorio?.trim());
   ehJogo = computed(() => this.projeto()?.tipoProjeto === 'JOGO' && !!this.projeto()?.temJogoExecutavel);
   temCardMidia = computed(() => !!this.capaUrl() || this.temRepositorio() || this.ehJogo());
@@ -159,7 +175,49 @@ export class VerProjeto implements OnInit {
   /** Justificativa da devolução: visível ao autor (e ao professor na revisão). */
   motivoDevolucao = computed(() => this.projeto()?.motivoDevolucao?.trim() ?? '');
 
-  mostraMotivoDevolucao = computed(() => this.motivoDevolucao().length > 0);
+  mostraMotivoDevolucao = computed(
+    () =>
+      this.projeto()?.estado !== 'APROVADO' &&
+      this.motivoDevolucao().length > 0,
+  );
+
+  ehAutorDoProjeto = computed(() => {
+    const u = this.usuario();
+    const p = this.projeto();
+    return !!u?.id && !!p?.autorId && u.id === p.autorId;
+  });
+
+  podeEditarDevolvido = computed(
+    () =>
+      this.ehAutorDoProjeto() &&
+      this.projeto()?.estado === 'ALTERACOES_SOLICITADAS',
+  );
+
+  ehOrientadorDoProjeto = computed(() => {
+    const u = this.usuario();
+    const p = this.projeto();
+    if (!u || !p || u.role !== 'PROFESSOR') return false;
+    if (u.id && p.professorResponsavelId && u.id === p.professorResponsavelId) {
+      return true;
+    }
+    if (u.email && p.emailProfessorResponsavel) {
+      return (
+        u.email.trim().toLowerCase() ===
+        p.emailProfessorResponsavel.trim().toLowerCase()
+      );
+    }
+    return false;
+  });
+
+  /**
+   * Professor orientador visualizando um projeto já APROVADO: pode devolvê-lo
+   * ao aluno com uma requisição de mudança mesmo após publicado.
+   */
+  podeSolicitarMudancaPosAprovacao = computed(
+    () =>
+      this.ehOrientadorDoProjeto() &&
+      this.projeto()?.estado === 'APROVADO',
+  );
 
   /**
    * O card de pendente do /perfil abre esta tela com `?avaliar=1`. Só nesse modo,
@@ -362,12 +420,17 @@ export class VerProjeto implements OnInit {
   /** Devolve com justificativa para ALTERACOES_SOLICITADAS (o autor edita e reenvia). */
   confirmarDevolucao(): void {
     const id = this.projeto()?.id;
+    const estavaAprovado = this.projeto()?.estado === 'APROVADO';
     const motivo = this.motivoDevolucaoCampo().trim();
     if (!id || this.processandoAcao()) {
       return;
     }
     if (!motivo) {
-      this.erroAvaliacao.set('Informe o motivo da devolução para o aluno.');
+      this.erroAvaliacao.set(
+        estavaAprovado
+          ? 'Descreva a requisição de mudança que será enviada ao aluno.'
+          : 'Informe o motivo da devolução para o aluno.',
+      );
       return;
     }
     this.processandoAcao.set(true);
@@ -380,7 +443,9 @@ export class VerProjeto implements OnInit {
         this.devolucaoAberta.set(false);
         this.motivoDevolucaoCampo.set('');
         this.sucessoAvaliacao.set(
-          `Projeto "${devolvido.titulo}" devolvido para alteração pelo autor.`,
+          estavaAprovado
+            ? `Projeto "${devolvido.titulo}" enviado de volta ao aluno com a requisição de mudança. Um aviso por e-mail foi disparado.`
+            : `Projeto "${devolvido.titulo}" devolvido para alteração pelo autor.`,
         );
       },
       error: (err) => {

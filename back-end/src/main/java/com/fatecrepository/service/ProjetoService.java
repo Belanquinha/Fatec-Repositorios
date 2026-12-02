@@ -26,8 +26,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -54,6 +58,7 @@ public class ProjetoService {
 
         CatalogoValidado catalogo = validarCatalogo(request);
         validarIntegrantes(request.getIntegrantes());
+        List<String> palavrasChave = normalizarEValidarPalavrasChave(request.getPalavrasChave());
         String emailResponsavel = validarEmailResponsavel(request.getEmailProfessorResponsavel());
 
         Projeto projeto = new Projeto();
@@ -63,7 +68,7 @@ public class ProjetoService {
         projeto.setLinkRepositorio(request.getLinkRepositorio() != null ? request.getLinkRepositorio().trim() : null);
         aplicarModeloProjeto(projeto, request, null);
         projeto.setImagemCapaUrl(request.getImagemCapaUrl());
-        projeto.setPalavrasChave(request.getPalavrasChave() != null ? request.getPalavrasChave() : new ArrayList<>());
+        projeto.setPalavrasChave(palavrasChave);
         projeto.setAnoPublicado(request.getAnoPublicado() != null ? request.getAnoPublicado() : LocalDate.now().getYear());
         projeto.setEstado(ProjetoEstado.AGUARDANDO_APROVACAO); // Regra AD-7: nasce diretamente aguardando aprovação
         projeto.setMotivoRejeicao(null);
@@ -111,6 +116,7 @@ public class ProjetoService {
 
         CatalogoValidado catalogo = validarCatalogo(request);
         validarIntegrantes(request.getIntegrantes());
+        List<String> palavrasChave = normalizarEValidarPalavrasChave(request.getPalavrasChave());
         String emailResponsavel = validarEmailResponsavel(request.getEmailProfessorResponsavel());
         String pacoteAnterior = projeto.getArquivoJogoId();
 
@@ -121,8 +127,7 @@ public class ProjetoService {
         projeto.setLinkRepositorio(request.getLinkRepositorio() != null ? request.getLinkRepositorio().trim() : null);
         aplicarModeloProjeto(projeto, request, pacoteAnterior);
         projeto.setImagemCapaUrl(request.getImagemCapaUrl());
-        projeto.setPalavrasChave(request.getPalavrasChave() != null
-            ? new ArrayList<>(request.getPalavrasChave()) : new ArrayList<>());
+        projeto.setPalavrasChave(palavrasChave);
         projeto.setAnoPublicado(request.getAnoPublicado() != null ? request.getAnoPublicado() : LocalDate.now().getYear());
         projeto.setInstituicao(catalogo.instituicao());
         projeto.setCurso(catalogo.curso());
@@ -150,10 +155,13 @@ public class ProjetoService {
     }
 
     /**
-     * Devolução pelo professor responsável (SPEC-exclusao-projetos §4.3 / CAP-D1).
+     * Devolução pelo professor responsável (SPEC-exclusao-projetos §4.3 / CAP-D1 +
+     * requisição de mudança pós-aprovação).
      *
-     * <p>Tira o projeto da fila sem rejeitar: nasce o {@code ALTERACOES_SOLICITADAS}
-     * com a justificativa que o autor vai ler.
+     * <p>Aceita projetos em {@code AGUARDANDO_APROVACAO}, {@code REENVIADO} ou já
+     * {@code APROVADO}: o projeto passa para {@code ALTERACOES_SOLICITADAS} com a
+     * justificativa registrada, saindo da vitrine pública (se já estava aprovado) e
+     * disparando notificação na plataforma e por e-mail ao aluno autor.
      */
     @Transactional
     public ProjetoResponse devolver(UUID projetoId, UUID professorId, String motivo) {
@@ -163,10 +171,12 @@ public class ProjetoService {
         Projeto projeto = buscarProjeto(projetoId);
         User professor = buscarProfessor(professorId);
         verificarPermissaoAvaliacao(projeto, professor);
-        if (projeto.getEstado() != ProjetoEstado.AGUARDANDO_APROVACAO) {
+        ProjetoEstado estadoAnterior = projeto.getEstado();
+        if (!estadoDevolvivel(estadoAnterior)) {
             throw new ConflictException(
-                "O projeto não pode ser devolvido no estado atual: " + projeto.getEstado().name());
+                "O projeto não pode ser devolvido no estado atual: " + estadoAnterior.name());
         }
+        boolean estavaAprovado = estadoAnterior == ProjetoEstado.APROVADO;
 
         LocalDateTime agora = LocalDateTime.now();
         projeto.setEstado(ProjetoEstado.ALTERACOES_SOLICITADAS);
@@ -176,12 +186,19 @@ public class ProjetoService {
         projeto.setAtualizadoEm(agora);
 
         Projeto salvo = projetoRepository.save(projeto);
-        log.info("Projeto {} devolvido pelo professor {} para ALTERACOES_SOLICITADAS", projetoId, professorId);
+        log.info("Projeto {} devolvido pelo professor {} (de {} para ALTERACOES_SOLICITADAS)",
+            projetoId, professorId, estadoAnterior);
 
         if (notificacaoService != null) {
-            notificacaoService.registrarProjetoDevolvido(salvo, salvo.getMotivoDevolucao());
+            notificacaoService.registrarProjetoDevolvido(salvo, salvo.getMotivoDevolucao(), estavaAprovado);
         }
-        registrarNotificacaoAvaliacaoPosCommit(salvo, professor, ProjetoEstado.ALTERACOES_SOLICITADAS, salvo.getMotivoDevolucao());
+        registrarNotificacaoAvaliacaoPosCommit(
+            salvo,
+            professor,
+            ProjetoEstado.ALTERACOES_SOLICITADAS,
+            salvo.getMotivoDevolucao(),
+            estavaAprovado
+        );
 
         ProjetoResponse resp = responseMapper.toProjetoResponse(salvo);
         preencherNomeProfessor(resp);
@@ -228,10 +245,14 @@ public class ProjetoService {
         ProjetoResponse resp = responseMapper.toProjetoResponse(projeto);
         preencherNomeProfessor(resp);
         if (projeto.getEstado() == ProjetoEstado.APROVADO) {
-            // Vitrine pública: nome da conta, nunca e-mail, e motivo de rejeição
-            // nenhum — projeto aprovado não tem rejeição para exibir.
-            resp.setEmailProfessorResponsavel(null);
+            boolean ehResponsavel = usuario != null
+                && projeto.getEmailProfessorResponsavel() != null
+                && projeto.getEmailProfessorResponsavel().equalsIgnoreCase(usuario.getUsername());
+            if (!ehResponsavel) {
+                resp.setEmailProfessorResponsavel(null);
+            }
             resp.setMotivoRejeicao(null);
+            resp.setMotivoDevolucao(null);
         }
         // Visão interna (autor/professor responsável): mantém o e-mail operacional
         // e o motivo da rejeição, que é o retorno que o autor precisa ler.
@@ -257,15 +278,33 @@ public class ProjetoService {
 
     @Transactional(readOnly = true)
     public List<ProjetoResponse> obterMeusProjetos(UUID autorId) {
-        log.info("Buscando projetos do autorId: {}", autorId);
+        log.info("Buscando projetos do usuário: {}", autorId);
         // REMOVIDO fica de fora: a remoção é listada em /projetos/removidos e o
         // card de um projeto removido não deve reaparecer na aba de publicados.
-        List<Projeto> projetos = projetoRepository
-            .findByAutorIdAndEstadoNotOrderByCriadoEmDesc(autorId, ProjetoEstado.REMOVIDO);
+        // Para PROFESSOR, inclui também projetos APROVADO em que ele é o orientador
+        // responsável, permitindo consultá-los e solicitar mudanças na aba "Aprovados".
+        User usuario = userRepository.findById(autorId).orElse(null);
+        List<Projeto> projetos;
+        if (usuario != null && usuario.getRole() == UserRole.PROFESSOR
+            && usuario.getEmail() != null && !usuario.getEmail().isBlank()) {
+            projetos = projetoRepository.findMeusOuOrientadosAprovados(
+                autorId,
+                usuario.getEmail(),
+                ProjetoEstado.REMOVIDO,
+                ProjetoEstado.APROVADO
+            );
+        } else {
+            projetos = projetoRepository
+                .findByAutorIdAndEstadoNotOrderByCriadoEmDesc(autorId, ProjetoEstado.REMOVIDO);
+        }
         return projetos.stream()
             .map(p -> {
                 ProjetoResponse resp = responseMapper.toProjetoResponse(p);
                 preencherNomeProfessor(resp);
+                if (p.getEstado() == ProjetoEstado.APROVADO) {
+                    resp.setMotivoRejeicao(null);
+                    resp.setMotivoDevolucao(null);
+                }
                 return resp;
             })
             .toList();
@@ -282,6 +321,7 @@ public class ProjetoService {
                 // Vitrine pública: nome da conta, nunca e-mail (LGPD).
                 resp.setEmailProfessorResponsavel(null);
                 resp.setMotivoRejeicao(null);
+                resp.setMotivoDevolucao(null);
                 return resp;
             })
             .toList();
@@ -324,6 +364,7 @@ public class ProjetoService {
         }
         projeto.setEstado(ProjetoEstado.APROVADO);
         projeto.setMotivoRejeicao(null);
+        projeto.setMotivoDevolucao(null);
         projeto.setAtualizadoEm(LocalDateTime.now());
         Projeto salvo = projetoRepository.save(projeto);
         log.info("Projeto {} APROVADO pelo professor {}", projetoId, professorId);
@@ -416,6 +457,13 @@ public class ProjetoService {
             || projeto.getEstado() == ProjetoEstado.REENVIADO;
     }
 
+    /** Devolução para ajustes: pendentes na fila ou projeto já aprovado pelo orientador. */
+    private boolean estadoDevolvivel(ProjetoEstado estado) {
+        return estado == ProjetoEstado.AGUARDANDO_APROVACAO
+            || estado == ProjetoEstado.REENVIADO
+            || estado == ProjetoEstado.APROVADO;
+    }
+
     // ------------------------------------------------------------------
     // Validações compartilhadas entre criação e edição (§4.3)
     // ------------------------------------------------------------------
@@ -482,9 +530,50 @@ public class ProjetoService {
         return new CatalogoValidado(instituicao, curso);
     }
 
+    private static final int MAX_PALAVRAS_CHAVE = 4;
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Pattern URL_CONTATO_PATTERN = Pattern.compile("^(https?://|www\\.|linkedin\\.com/).+", Pattern.CASE_INSENSITIVE);
+
+    private List<String> normalizarEValidarPalavrasChave(List<String> palavrasChave) {
+        if (palavrasChave == null || palavrasChave.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<String> resultado = new ArrayList<>();
+        Set<String> vistas = new HashSet<>();
+        for (String item : palavrasChave) {
+            if (item == null) {
+                continue;
+            }
+            String limpa = item.trim();
+            if (limpa.isEmpty()) {
+                continue;
+            }
+            String chave = limpa.toLowerCase(Locale.ROOT);
+            if (vistas.add(chave)) {
+                resultado.add(limpa);
+            }
+        }
+        if (resultado.size() > MAX_PALAVRAS_CHAVE) {
+            throw new BadRequestException("O projeto pode ter no máximo " + MAX_PALAVRAS_CHAVE + " palavras-chave");
+        }
+        return resultado;
+    }
+
     private void validarIntegrantes(List<IntegranteRequest> integrantes) {
         if (integrantes == null || integrantes.isEmpty()) {
             throw new BadRequestException("O projeto deve conter pelo menos 1 integrante");
+        }
+        for (IntegranteRequest integrante : integrantes) {
+            if (integrante == null || integrante.getLinkLinkedin() == null || integrante.getLinkLinkedin().isBlank()) {
+                continue;
+            }
+            String contato = integrante.getLinkLinkedin().trim();
+            boolean ehEmail = EMAIL_PATTERN.matcher(contato).matches();
+            boolean ehUrl = URL_CONTATO_PATTERN.matcher(contato).matches();
+            if (!ehEmail && !ehUrl) {
+                throw new BadRequestException(
+                    "O contato do integrante deve ser um link do LinkedIn ou um e-mail válido");
+            }
         }
     }
 
@@ -576,6 +665,16 @@ public class ProjetoService {
             ProjetoEstado resultado,
             String motivo
         ) {
+            registrarNotificacaoAvaliacaoPosCommit(projeto, professor, resultado, motivo, false);
+        }
+
+        private void registrarNotificacaoAvaliacaoPosCommit(
+            Projeto projeto,
+            User professor,
+            ProjetoEstado resultado,
+            String motivo,
+            boolean estavaAprovado
+        ) {
             if (notificacaoProjetoService == null) {
                 return;
             }
@@ -596,7 +695,8 @@ public class ProjetoService {
                 projeto.getAutor().getNome(),
                 professor != null ? professor.getNome() : null,
                 resultado,
-                motivo
+                motivo,
+                estavaAprovado
             );
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

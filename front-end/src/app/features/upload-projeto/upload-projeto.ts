@@ -17,7 +17,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import EditorJS, { OutputData } from '@editorjs/editorjs';
+import EditorJS, { I18nConfig, OutputData } from '@editorjs/editorjs';
 import Header from '@editorjs/header';
 import List from '@editorjs/list';
 import CodeTool from '@editorjs/code';
@@ -59,6 +59,107 @@ const TIPOS_IMAGEM_PERMITIDOS = [
 ];
 /** Guarda do POST /projetos: abaixo do `client_max_body_size 12m` do nginx. */
 const MAX_PAYLOAD_BYTES = 11 * 1024 * 1024;
+
+const EDITORJS_I18N_PT_BR: I18nConfig = {
+  messages: {
+    ui: {
+      blockTunes: {
+        toggler: {
+          'Click to tune': 'Clique para ajustar',
+          'or drag to move': 'ou arraste para mover',
+        },
+      },
+      inlineToolbar: {
+        converter: {
+          'Convert to': 'Converter para',
+        },
+      },
+      toolbar: {
+        toolbox: {
+          Add: 'Adicionar',
+        },
+      },
+      popover: {
+        Filter: 'Filtrar',
+        'Nothing found': 'Nada encontrado',
+        'Convert to': 'Converter para',
+      },
+    },
+    toolNames: {
+      Text: 'Texto',
+      Heading: 'Título',
+      List: 'Lista',
+      'Ordered List': 'Lista numerada',
+      'Unordered List': 'Lista com marcadores',
+      Checklist: 'Lista de tarefas',
+      Code: 'Código',
+      Quote: 'Citação',
+      Image: 'Imagem',
+      Bold: 'Negrito',
+      Italic: 'Itálico',
+      Link: 'Link',
+    },
+    tools: {
+      header: {
+        'Heading 1': 'Título 1',
+        'Heading 2': 'Título 2',
+        'Heading 3': 'Título 3',
+        'Heading 4': 'Título 4',
+        'Heading 5': 'Título 5',
+        'Heading 6': 'Título 6',
+      },
+      list: {
+        Unordered: 'Com marcadores',
+        Ordered: 'Numerada',
+        Checklist: 'Lista de tarefas',
+        'Start with': 'Iniciar em',
+        'Counter type': 'Tipo de marcador',
+        Numeric: 'Numérico',
+        'Lower Roman': 'Romano minúsculo',
+        'Upper Roman': 'Romano maiúsculo',
+        'Lower Alpha': 'Alfabético minúsculo',
+        'Upper Alpha': 'Alfabético maiúsculo',
+      },
+      quote: {
+        'Align Left': 'Alinhar à esquerda',
+        'Align Center': 'Centralizar',
+      },
+      image: {
+        'Select an Image': 'Selecionar uma imagem',
+        Caption: 'Legenda',
+        'With border': 'Com borda',
+        'Stretch image': 'Expandir imagem',
+        'With background': 'Com fundo',
+        'With caption': 'Com legenda',
+        'Couldn’t upload image. Please try another.':
+          'Não foi possível enviar a imagem. Tente outra.',
+      },
+      link: {
+        'Add a link': 'Adicionar um link',
+      },
+      stub: {
+        'The block can not be displayed correctly.':
+          'O bloco não pode ser exibido corretamente.',
+        Error: 'Erro',
+      },
+      convertTo: {
+        'Convert to': 'Converter para',
+      },
+    },
+    blockTunes: {
+      delete: {
+        Delete: 'Excluir',
+        'Click to delete': 'Clique para excluir',
+      },
+      moveUp: {
+        'Move up': 'Mover para cima',
+      },
+      moveDown: {
+        'Move down': 'Mover para baixo',
+      },
+    },
+  },
+};
 
 function validarArquivoImagem(file: File): string | null {
   if (!TIPOS_IMAGEM_PERMITIDOS.includes((file.type || '').toLowerCase())) {
@@ -125,7 +226,9 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
    */
   professorEmail = '';
   linkRepositorio = '';
-  palavrasChave = '';
+  readonly maxPalavrasChave = 4;
+  palavrasChaveLista: string[] = [];
+  novaPalavraChave = '';
 
   // Modelo do Projeto (GITHUB | JOGO)
   modeloProjeto = signal<TipoProjeto>('GITHUB');
@@ -239,7 +342,11 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
     this.titulo = p.titulo ?? '';
     this.descricaoCurta = p.descricaoCurta ?? '';
     this.linkRepositorio = p.linkRepositorio ?? '';
-    this.palavrasChave = (p.palavrasChave ?? []).join(', ');
+    this.palavrasChaveLista = (p.palavrasChave ?? [])
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0)
+      .slice(0, this.maxPalavrasChave);
+    this.novaPalavraChave = '';
     this.professorEmail = p.emailProfessorResponsavel ?? '';
 
     if (p.imagemCapaUrl) {
@@ -518,6 +625,7 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
         holder,
         placeholder:
           'Escreva a documentação do projeto ou insira imagens e blocos de código...',
+        i18n: EDITORJS_I18N_PT_BR,
         tools: {
           header: {
             class: Header,
@@ -548,6 +656,7 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
           image: {
             class: ImageTool,
             config: {
+              captionPlaceholder: 'Legenda da imagem',
               uploader: {
                 uploadByFile: async (file: File) => {
                   const invalido = validarArquivoImagem(file);
@@ -736,6 +845,40 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
 
+  // --- Palavras-chave (máximo 4, adição individual) ---
+  adicionarPalavraChave() {
+    const limpa = this.novaPalavraChave.trim();
+    if (!limpa) {
+      return;
+    }
+    if (this.palavrasChaveLista.length >= this.maxPalavrasChave) {
+      this.erroMensagem.set(
+        `O projeto pode ter no máximo ${this.maxPalavrasChave} palavras-chave.`,
+      );
+      return;
+    }
+    const jaExiste = this.palavrasChaveLista.some(
+      (item) => item.toLowerCase() === limpa.toLowerCase(),
+    );
+    if (!jaExiste) {
+      this.palavrasChaveLista.push(limpa);
+    }
+    this.novaPalavraChave = '';
+  }
+
+  removerPalavraChave(index: number) {
+    if (index >= 0 && index < this.palavrasChaveLista.length) {
+      this.palavrasChaveLista.splice(index, 1);
+    }
+  }
+
+  onPalavraChaveKeydown(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.adicionarPalavraChave();
+    }
+  }
+
   // --- Integrantes Dinâmicos ---
   adicionarIntegrante() {
     const novoId =
@@ -890,6 +1033,26 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    const urlContatoRegex = /^(https?:\/\/|www\.|linkedin\.com\/).+/i;
+    for (const integrante of integrantesValidos) {
+      const contato = integrante.linkedin.trim();
+      if (contato && !emailRegex.test(contato) && !urlContatoRegex.test(contato)) {
+        this.erroMensagem.set(
+          `Informe um link do LinkedIn ou um e-mail válido para o integrante "${integrante.nome.trim()}".`,
+        );
+        this.irParaSecao(4);
+        return;
+      }
+    }
+
+    if (this.palavrasChaveLista.length > this.maxPalavrasChave) {
+      this.erroMensagem.set(
+        `O projeto pode ter no máximo ${this.maxPalavrasChave} palavras-chave.`,
+      );
+      this.irParaSecao(2);
+      return;
+    }
+
     // 2. Salvar conteúdo do Editor.js (aguarda qualquer teardown pendente)
     await this.encadearEditor(() => this.salvarConteudoEditor());
 
@@ -965,12 +1128,7 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
       }
 
       // 4. Tratamento das palavras-chave
-      const tags = this.palavrasChave
-        ? this.palavrasChave
-            .split(',')
-            .map((t) => t.trim())
-            .filter((t) => t.length > 0)
-        : [];
+      const palavrasChave = [...this.palavrasChaveLista];
 
       // 5. Montagem do Payload
       const payload: ProjetoCreatePayload = {
@@ -984,7 +1142,7 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
         arquivoJogoId: this.modeloProjeto() === 'JOGO' ? (arquivoJogoFinalId ?? undefined) : undefined,
         executavelPrincipal: this.modeloProjeto() === 'JOGO' ? this.executavelPrincipal.trim() : undefined,
         imagemCapaUrl: capaFinalUrl || undefined,
-        palavrasChave: tags,
+        palavrasChave,
         anoPublicado: new Date().getFullYear(),
         instituicaoId: this.instituicaoId,
         cursoId: this.cursoId,
@@ -1083,7 +1241,8 @@ export class UploadProjeto implements OnInit, AfterViewInit, OnDestroy {
     this.instituicaoDestaque = -1;
     this.professorEmail = '';
     this.linkRepositorio = '';
-    this.palavrasChave = '';
+    this.palavrasChaveLista = [];
+    this.novaPalavraChave = '';
     this.integrantes = [
       { id: 1, nome: '', linkedin: '' },
       { id: 2, nome: '', linkedin: '' },

@@ -158,8 +158,9 @@ public class UsuarioService {
                     }
                 });
         }
-        // LGPD: remove e-mail e motivo de rejeição na vitrine pública
+        // LGPD: remove e-mail e motivos internos na vitrine pública
         resp.setEmailProfessorResponsavel(null);
         resp.setMotivoRejeicao(null);
+        resp.setMotivoDevolucao(null);
     }
 }

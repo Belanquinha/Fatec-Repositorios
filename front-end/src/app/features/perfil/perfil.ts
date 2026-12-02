@@ -156,6 +156,9 @@ export class Perfil implements OnInit, OnDestroy {
   processandoId = signal<string | null>(null);
   rejeicaoAbertaId = signal<string | null>(null);
   motivosRejeicao = signal<Record<string, string>>({});
+  devolucaoAbertaId = signal<string | null>(null);
+  motivosDevolucao = signal<Record<string, string>>({});
+  erroAcaoCard = signal<string | null>(null);
   /** Capas que falharam no <img>: o card mostra o bloco neutro no lugar. */
   capasComErro = new Set<string>();
 
@@ -657,14 +660,91 @@ export class Perfil implements OnInit, OnDestroy {
     this.abaAtiva.set(aba);
     // Erros e sucessos são da aba: trocar de aba não arrasta o aviso da outra.
     this.erroPendentes.set(null);
+    this.erroAcaoCard.set(null);
     this.sucessoAcao.set(null);
     this.sucessoRemovidos.set(null);
     this.rejeicaoAbertaId.set(null);
+    this.devolucaoAbertaId.set(null);
+  }
+
+  ehOrientador(p: ProjetoResponseModel): boolean {
+    const u = this.usuario();
+    if (!u || u.role !== 'PROFESSOR') {
+      return false;
+    }
+    if (u.id && p.professorResponsavelId && u.id === p.professorResponsavelId) {
+      return true;
+    }
+    if (u.email && p.emailProfessorResponsavel) {
+      return (
+        u.email.trim().toLowerCase() ===
+        p.emailProfessorResponsavel.trim().toLowerCase()
+      );
+    }
+    return false;
+  }
+
+  abrirDevolucaoCard(id: string): void {
+    this.devolucaoAbertaId.set(id);
+    this.rejeicaoAbertaId.set(null);
+    this.erroAcaoCard.set(null);
+    this.sucessoAcao.set(null);
+  }
+
+  fecharDevolucaoCard(): void {
+    this.devolucaoAbertaId.set(null);
+    this.erroAcaoCard.set(null);
+  }
+
+  onMotivoDevolucao(id: string, valor: string): void {
+    this.motivosDevolucao.set({ ...this.motivosDevolucao(), [id]: valor });
+  }
+
+  confirmarDevolucaoCard(id: string): void {
+    const motivo = (this.motivosDevolucao()[id] || '').trim();
+    if (!motivo) {
+      this.erroAcaoCard.set('Descreva a requisição de mudança para enviar ao aluno.');
+      return;
+    }
+    if (this.processandoId()) {
+      return;
+    }
+    this.processandoId.set(id);
+    this.erroAcaoCard.set(null);
+    this.sucessoAcao.set(null);
+    this.projetoService.devolverProjeto(id, { motivo }).subscribe({
+      next: (devolvido) => {
+        this.meusProjetos.set(
+          this.meusProjetos().map((p) => (p.id === id ? devolvido : p)),
+        );
+        this.pendentes.set(this.pendentes().filter((p) => p.id !== id));
+        this.processandoId.set(null);
+        this.devolucaoAbertaId.set(null);
+        const anteriores = { ...this.motivosDevolucao() };
+        delete anteriores[id];
+        this.motivosDevolucao.set(anteriores);
+        this.sucessoAcao.set(
+          `Projeto "${devolvido.titulo}" devolvido ao aluno com requisição de mudança e aviso por e-mail.`,
+        );
+      },
+      error: (err) => {
+        console.error('Erro ao devolver projeto:', err);
+        this.processandoId.set(null);
+        this.erroAcaoCard.set(
+          mensagemErroAmigavel(
+            err,
+            'Não foi possível enviar a requisição de mudança agora. Tente novamente.',
+          ),
+        );
+      },
+    });
   }
 
   abrirRejeicao(id: string): void {
     this.rejeicaoAbertaId.set(id);
+    this.devolucaoAbertaId.set(null);
     this.erroPendentes.set(null);
+    this.erroAcaoCard.set(null);
     this.sucessoAcao.set(null);
   }
 

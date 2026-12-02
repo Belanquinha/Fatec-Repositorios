@@ -475,14 +475,58 @@
                   </div>
                 }
 
-                <!-- Palavras-chave / Tags -->
-                <div class="space-y-2">
-                  <label class="block text-sm font-semibold text-cinza-700 dark:text-branco-500">Palavras-chave / Tags</label>
-                  <input type="text" 
-                         [(ngModel)]="palavrasChave" 
-                         name="palavrasChave"
-                         placeholder="Ex: Angular, Tailwind, Inovação, IA, TCC"
-                         class="w-full px-4 py-3 rounded-lg border border-solid border-cinza-300 bg-white focus:border-amarelo-500 focus:ring-2 focus:ring-amarelo-200 outline-none text-cinza-900 shadow-sm dark:border-cinza-400 dark:bg-cinza-700 dark:text-branco-50 dark:placeholder:text-branco-800">
+                <!-- Palavras-chave -->
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="novaPalavraChaveInput" class="block text-sm font-semibold text-cinza-700 dark:text-branco-500">
+                      Palavras-chave
+                    </label>
+                    <span class="text-xs font-mono text-cinza-400 dark:text-branco-700">
+                      {{ palavrasChaveLista.length }} / {{ maxPalavrasChave }}
+                    </span>
+                  </div>
+
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="novaPalavraChaveInput"
+                           type="text"
+                           [(ngModel)]="novaPalavraChave"
+                           name="novaPalavraChave"
+                           (keydown)="onPalavraChaveKeydown($event)"
+                           [disabled]="palavrasChaveLista.length >= maxPalavrasChave"
+                           [placeholder]="palavrasChaveLista.length >= maxPalavrasChave ? 'Limite de 4 palavras-chave atingido' : 'Ex: Angular, IA, TCC...'"
+                           class="flex-1 px-4 py-3 rounded-lg border border-solid border-cinza-300 bg-white focus:border-amarelo-500 focus:ring-2 focus:ring-amarelo-200 outline-none text-cinza-900 shadow-sm disabled:bg-cinza-50 disabled:text-cinza-400 dark:border-cinza-400 dark:bg-cinza-700 dark:text-branco-50 dark:placeholder:text-branco-800 dark:disabled:bg-cinza-800 dark:disabled:text-branco-800">
+                    <button type="button"
+                            (click)="adicionarPalavraChave()"
+                            [disabled]="palavrasChaveLista.length >= maxPalavrasChave || !novaPalavraChave.trim()"
+                            class="bg-amarelo-500 hover:bg-amarelo-600 disabled:bg-cinza-200 disabled:text-cinza-400 text-cinza-900 text-xs font-bold px-4 py-3 rounded-lg shadow transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0 dark:disabled:bg-cinza-700 dark:disabled:text-branco-800">
+                      <span class="material-symbols-outlined text-base">add</span>
+                      <span>Adicionar palavra-chave</span>
+                    </button>
+                  </div>
+
+                  @if (palavrasChaveLista.length > 0) {
+                    <div class="flex flex-wrap gap-2" aria-label="Palavras-chave adicionadas">
+                      @for (palavra of palavrasChaveLista; track palavra; let idx = $index) {
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amarelo-50 border border-solid border-amarelo-200 text-cinza-800 text-xs font-semibold dark:bg-cinza-700 dark:border-cinza-400 dark:text-branco-50">
+                          <span>{{ palavra }}</span>
+                          <button type="button"
+                                  (click)="removerPalavraChave(idx)"
+                                  [attr.aria-label]="'Remover palavra-chave ' + palavra"
+                                  class="text-cinza-500 hover:text-red-600 transition-colors flex items-center cursor-pointer dark:text-branco-700 dark:hover:text-red-400">
+                            <span class="material-symbols-outlined text-sm">close</span>
+                          </button>
+                        </span>
+                      }
+                    </div>
+                  }
+
+                  <p class="text-xs text-cinza-400 dark:text-branco-700">
+                    @if (palavrasChaveLista.length >= maxPalavrasChave) {
+                      Limite máximo de {{ maxPalavrasChave }} palavras-chave atingido.
+                    } @else {
+                      Adicione até {{ maxPalavrasChave }} palavras-chave individualmente para facilitar a busca pelo seu projeto.
+                    }
+                  </p>
                 </div>
               </div>
             }
@@ -492,7 +536,8 @@
               <div class="space-y-6 animate-fade-in">
                 <div>
                   <h2 class="text-xl font-bold text-cinza-900 dark:text-branco-50">Seção 3: Conteúdo Detalhado do Projeto</h2>
-                  <p class="text-sm text-cinza-400 mt-1 dark:text-branco-700">Escreva a documentação completa do projeto e inclua imagens/mídias adicionais.</p>
+                  <p class="text-sm text-cinza-400 mt-1 dark:text-branco-700">Explique seu projeto, fale sobre tecnologias usadas e inclua imagens para demosntração.
+                  </p>
                 </div>
 
                 <!-- Contêiner Nativo do Editor.js -->
@@ -513,7 +558,7 @@
                 <div class="flex items-center justify-between">
                   <div>
                     <h2 class="text-xl font-bold text-cinza-900 dark:text-branco-50">Seção 4: Integrantes do Projeto</h2>
-                    <p class="text-sm text-cinza-400 mt-1 dark:text-branco-700">Adicione os participantes do grupo e seus links de contato.</p>
+                    <p class="text-sm text-cinza-400 mt-1 dark:text-branco-700">Adicione os participantes do grupo e seus contatos (LinkedIn ou e-mail).</p>
                   </div>
                   <button type="button" 
                           (click)="adicionarIntegrante()"
@@ -555,14 +600,14 @@
                                  class="w-full px-3 py-2 text-sm rounded-lg border border-solid border-cinza-300 bg-white focus:border-amarelo-500 outline-none text-cinza-900 shadow-sm dark:border-cinza-400 dark:bg-cinza-600 dark:text-branco-50 dark:placeholder:text-branco-800">
                         </div>
 
-                        <!-- LinkedIn -->
+                        <!-- LinkedIn ou E-mail -->
                         <div class="space-y-1">
-                          <label class="block text-xs font-semibold text-cinza-600 dark:text-branco-600">Perfil do LinkedIn</label>
-                          <input type="url" 
+                          <label class="block text-xs font-semibold text-cinza-600 dark:text-branco-600">LinkedIn ou E-mail</label>
+                          <input type="text" 
                                  [(ngModel)]="member.linkedin" 
                                  [name]="'linkedin_' + member.id"
                                  [attr.name]="'linkedin_' + member.id"
-                                 placeholder="https://linkedin.com/in/usuario"
+                                 placeholder="https://linkedin.com/in/usuario ou nome@email.com"
                                  class="w-full px-3 py-2 text-sm rounded-lg border border-solid border-cinza-300 bg-white focus:border-amarelo-500 outline-none text-cinza-900 shadow-sm dark:border-cinza-400 dark:bg-cinza-600 dark:text-branco-50 dark:placeholder:text-branco-800">
                         </div>
                       </div>

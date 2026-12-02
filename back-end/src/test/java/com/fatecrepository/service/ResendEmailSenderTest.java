@@ -176,4 +176,29 @@ class ResendEmailSenderTest {
 
         servidor.verify();
     }
+
+    @Test
+    @DisplayName("E-mail de requisição de mudança pós-aprovação destaca o retorno pelo orientador")
+    void enviaEmailRequisicaoMudancaPosAprovacao() {
+        UUID projetoId = UUID.randomUUID();
+        ProjetoAvaliadoNotificacao avaliacao = new ProjetoAvaliadoNotificacao(
+            projetoId, "Meu TCC", "Fatec Ipiranga",
+            "aluno@aluno.cps.sp.gov.br", "Gabriel", "Prof. Carlos",
+            com.fatecrepository.model.ProjetoEstado.ALTERACOES_SOLICITADAS,
+            "Atualize o link do repositório",
+            true);
+
+        servidor.expect(requestTo(URL_API))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(jsonPath("$.to[0]").value("aluno@aluno.cps.sp.gov.br"))
+            .andExpect(jsonPath("$.subject").value("Requisição de mudança no seu projeto: Meu TCC"))
+            .andExpect(jsonPath("$.html").value(containsString("Requisição de mudança informada pelo professor:")))
+            .andExpect(jsonPath("$.html").value(containsString("Atualize o link do repositório")))
+            .andExpect(jsonPath("$.html").value(containsString("/ver-projeto/" + projetoId)))
+            .andRespond(withSuccess());
+
+        sender.enviarAvaliacao(avaliacao);
+
+        servidor.verify();
+    }
 }

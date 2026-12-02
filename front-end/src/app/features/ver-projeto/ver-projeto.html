@@ -175,9 +175,19 @@
       @if (mostraMotivoDevolucao()) {
       <div class="painel-rejeicao" role="note">
         <span class="material-symbols-outlined icon-rejeicao">undo</span>
-        <div>
-          <strong>Motivo da devolução</strong>
+        <div class="painel-rejeicao-corpo">
+          <strong>Requisição de mudança do professor orientador</strong>
           <p>{{ motivoDevolucao() }}</p>
+          @if (podeEditarDevolvido()) {
+          <a
+            [routerLink]="['/projeto-forms']"
+            [queryParams]="{ id: p.id }"
+            class="btn-editar-devolvido"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            <span>Editar e reenviar projeto</span>
+          </a>
+          }
         </div>
       </div>
       }
@@ -287,15 +297,26 @@
               <strong class="integrante-nome">{{ membro.nome }}</strong>
             </div>
             @if (membro.linkLinkedin) {
-            <a
-              [href]="membro.linkLinkedin"
-              target="_blank"
-              rel="noopener"
-              class="btn-linkedin"
-            >
-              <span class="material-symbols-outlined icone-linkedin">business_center</span>
-              <span>LinkedIn</span>
-            </a>
+              @if (ehEmailContato(membro.linkLinkedin)) {
+              <a
+                [href]="hrefContatoIntegrante(membro.linkLinkedin)"
+                [title]="membro.linkLinkedin"
+                class="btn-linkedin"
+              >
+                <span class="material-symbols-outlined icone-linkedin">mail</span>
+                <span>E-mail</span>
+              </a>
+              } @else {
+              <a
+                [href]="hrefContatoIntegrante(membro.linkLinkedin)"
+                target="_blank"
+                rel="noopener"
+                class="btn-linkedin"
+              >
+                <span class="material-symbols-outlined icone-linkedin">business_center</span>
+                <span>LinkedIn</span>
+              </a>
+              }
             }
           </li>
           }
@@ -457,6 +478,66 @@
           (click)="confirmarRejeicao()"
         >
           <span>{{ processandoAcao() ? 'Rejeitando…' : 'Confirmar rejeição' }}</span>
+        </button>
+      </span>
+    </div>
+    }
+  </section>
+  } @else if (podeSolicitarMudancaPosAprovacao()) {
+  <section class="avaliacao-painel" aria-labelledby="orientador-mudanca-titulo">
+    <h2 class="avaliacao-titulo" id="orientador-mudanca-titulo">
+      Gestão do professor orientador
+    </h2>
+    <p class="avaliacao-nota">
+      Precisa solicitar ajustes neste projeto já aprovado? Ao enviá-lo de volta ao
+      aluno, ele sai temporariamente da vitrine pública até o reenvio e nova
+      aprovação, e o aluno recebe um e-mail avisando sobre a requisição de mudança.
+    </p>
+
+    @if (erroAvaliacao()) {
+    <div class="avaliacao-erro" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <span>{{ erroAvaliacao() }}</span>
+    </div>
+    }
+    @if (!devolucaoAberta()) {
+    <div class="avaliacao-acoes">
+      <button
+        type="button"
+        class="btn-devolver"
+        [disabled]="processandoAcao()"
+        (click)="abrirDevolucao()"
+        data-testid="btn-solicitar-mudanca"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">undo</span>
+        <span>Solicitar mudança ao aluno</span>
+      </button>
+    </div>
+    } @else {
+    <div class="avaliacao-rejeicao">
+      <label class="avaliacao-rotulo" for="motivo-devolucao-aprovado">
+        Requisição de mudança
+      </label>
+      <textarea
+        id="motivo-devolucao-aprovado"
+        class="avaliacao-campo"
+        rows="3"
+        placeholder="Descreva o que o aluno precisa ajustar e reenviar"
+        [value]="motivoDevolucaoCampo()"
+        (input)="motivoDevolucaoCampo.set($any($event.target).value)"
+      ></textarea>
+      <span class="avaliacao-acoes">
+        <button type="button" class="btn-rejeitar" (click)="fecharDevolucao()">
+          <span>Cancelar</span>
+        </button>
+        <button
+          type="button"
+          class="btn-aprovar"
+          [disabled]="processandoAcao()"
+          (click)="confirmarDevolucao()"
+          data-testid="btn-confirmar-mudanca"
+        >
+          <span>{{ processandoAcao() ? 'Enviando…' : 'Enviar requisição de mudança' }}</span>
         </button>
       </span>
     </div>

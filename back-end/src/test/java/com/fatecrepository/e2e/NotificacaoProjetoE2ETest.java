@@ -141,6 +141,40 @@ class NotificacaoProjetoE2ETest extends ApiE2ETestSupport {
             .enviar(any(ProjetoSubmetidoNotificacao.class));
     }
 
+    @Test
+    @DisplayName("Devolver projeto já aprovado dispara e-mail de requisição de mudança ao aluno autor")
+    void devolverProjetoAprovadoDisparaEmailParaAluno() {
+        var prof = criarUsuario("Prof Orientador", "professor.teste@cps.sp.gov.br", UserRole.PROFESSOR);
+        String tokenProf = tokenDe(prof);
+
+        ResponseEntity<String> criado = post("/projetos", payloadValido(), tokenAluno);
+        assertThat(criado.getStatusCode().value()).isEqualTo(201);
+        String id = json(criado).path("id").asText();
+
+        assertThat(patch("/projetos/" + id + "/aprovar", Map.of(), tokenProf).getStatusCode().value())
+            .isEqualTo(200);
+
+        ResponseEntity<String> devolvido = patch(
+            "/projetos/" + id + "/devolver",
+            Map.of("motivo", "Corrigir imagens quebradas na seção 3"),
+            tokenProf);
+        assertThat(devolvido.getStatusCode().value()).isEqualTo(200);
+        assertThat(texto(devolvido, "estado")).isEqualTo("ALTERACOES_SOLICITADAS");
+
+        ArgumentCaptor<com.fatecrepository.service.ProjetoAvaliadoNotificacao> captor =
+            ArgumentCaptor.forClass(com.fatecrepository.service.ProjetoAvaliadoNotificacao.class);
+        // 1º envio: aprovação; 2º envio: devolução pós-aprovação com requisição de mudança.
+        org.mockito.Mockito.verify(notificacaoEmailSender, after(ESPERA_MS).times(2))
+            .enviarAvaliacao(captor.capture());
+
+        var emailMudanca = captor.getAllValues().get(1);
+        assertThat(emailMudanca.projetoId().toString()).isEqualTo(id);
+        assertThat(emailMudanca.emailAutor()).isEqualTo("aluno.notificacao@aluno.cps.sp.gov.br");
+        assertThat(emailMudanca.resultado().name()).isEqualTo("ALTERACOES_SOLICITADAS");
+        assertThat(emailMudanca.motivo()).isEqualTo("Corrigir imagens quebradas na seção 3");
+        assertThat(emailMudanca.estavaAprovado()).isTrue();
+    }
+
     private void verificarExatamenteUma(ArgumentCaptor<ProjetoSubmetidoNotificacao> captor) {
         try {
             // `after` (não `timeout`): espera a janela inteira e só então conta as

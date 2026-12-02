@@ -142,13 +142,68 @@ class Fase2DevolucaoE2ETest extends ApiE2ETestSupport {
         }
 
         @Test
-        @DisplayName("Devolver projeto já avaliado recebe 409")
-        void devolucaoEmEstadoInvalido409() {
+        @DisplayName("Professor orientador pode devolver projeto já APROVADO com requisição de mudança e tirar da vitrine")
+        void devolveProjetoJaAprovado() {
             String id = submeterPendente();
             assertThat(patch("/projetos/" + id + "/aprovar", Map.of(), tokenResponsavel)
                 .getStatusCode().value()).isEqualTo(200);
 
-            assertThat(patch("/projetos/" + id + "/devolver", Map.of("motivo", "x"), tokenResponsavel)
+            // Antes de devolver, aparece na vitrine pública e nos projetos do orientador.
+            assertThat(jsonList(get("/projetos/publicos")))
+                .anySatisfy(p -> assertThat(p.get("id")).isEqualTo(id));
+            assertThat(jsonList(get("/projetos/meus", tokenResponsavel)))
+                .anySatisfy(p -> assertThat(p.get("id")).isEqualTo(id));
+
+            // Outro professor não pode devolver projeto aprovado alheio.
+            assertAcessoNegado(patch("/projetos/" + id + "/devolver",
+                Map.of("motivo", "Tentativa indevida"), tokenOutroProfessor));
+
+            ResponseEntity<String> devolvido = patch(
+                "/projetos/" + id + "/devolver",
+                Map.of("motivo", "Atualize o link do repositório quebrado e revise a conclusão."),
+                tokenResponsavel);
+
+            assertThat(devolvido.getStatusCode().value()).isEqualTo(200);
+            assertThat(texto(devolvido, "estado")).isEqualTo("ALTERACOES_SOLICITADAS");
+            assertThat(texto(devolvido, "motivoDevolucao")).contains("Atualize o link");
+
+            // Saiu da vitrine pública até novo reenvio e aprovação.
+            assertThat(jsonList(get("/projetos/publicos")))
+                .noneSatisfy(p -> assertThat(p.get("id")).isEqualTo(id));
+            assertThat(get("/projetos/" + id).getStatusCode().value()).isEqualTo(404);
+
+            // O aluno autor vê o motivo e recebe notificação na plataforma.
+            ResponseEntity<String> detalheAluno = get("/projetos/" + id, tokenAluno);
+            assertThat(detalheAluno.getStatusCode().value()).isEqualTo(200);
+            assertThat(texto(detalheAluno, "motivoDevolucao")).contains("Atualize o link");
+
+            ResponseEntity<String> notificacoesAluno = get("/notificacoes", tokenAluno);
+            assertThat(notificacoesAluno.getStatusCode().value()).isEqualTo(200);
+            assertThat(notificacoesAluno.getBody()).contains("Requisição de mudança no projeto");
+
+            // Aluno edita e reenvia; orientador aprova novamente e o motivo antigo não vaza na vitrine.
+            assertThat(put("/projetos/" + id, payloadAtualizado(), tokenAluno)
+                .getStatusCode().value()).isEqualTo(200);
+            assertThat(patch("/projetos/" + id + "/aprovar", Map.of(), tokenResponsavel)
+                .getStatusCode().value()).isEqualTo(200);
+
+            ResponseEntity<String> publicoReaprovado = get("/projetos/" + id);
+            assertThat(publicoReaprovado.getStatusCode().value()).isEqualTo(200);
+            assertThat(json(publicoReaprovado).path("motivoDevolucao").isNull()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Devolver projeto REJEITADO ou já em ALTERACOES_SOLICITADAS recebe 409")
+        void devolucaoEmEstadoInvalido409() {
+            String idRejeitado = submeterPendente();
+            assertThat(patch("/projetos/" + idRejeitado + "/rejeitar", Map.of("motivo", "Fora do tema"), tokenResponsavel)
+                .getStatusCode().value()).isEqualTo(200);
+
+            assertThat(patch("/projetos/" + idRejeitado + "/devolver", Map.of("motivo", "x"), tokenResponsavel)
+                .getStatusCode().value()).isEqualTo(409);
+
+            String idJaDevolvido = submeterEDevolver();
+            assertThat(patch("/projetos/" + idJaDevolvido + "/devolver", Map.of("motivo", "x"), tokenResponsavel)
                 .getStatusCode().value()).isEqualTo(409);
         }
     }

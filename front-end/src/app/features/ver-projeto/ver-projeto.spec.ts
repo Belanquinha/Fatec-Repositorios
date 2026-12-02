@@ -108,6 +108,25 @@ describe('VerProjeto', () => {
     expect(html.textContent).toContain('Prof. Helena');
     expect(html.textContent).not.toContain('professor@cps.sp.gov.br');
   });
+
+  it('renderiza contato do integrante como E-mail (mailto) ou LinkedIn conforme o valor', async () => {
+    await configurar('p1', {
+      ...projetoMock,
+      integrantes: [
+        { nome: 'Ana', linkLinkedin: 'ana@fatec.sp.gov.br' },
+        { nome: 'Bruno', linkLinkedin: 'https://linkedin.com/in/bruno' },
+      ],
+    });
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('a.btn-linkedin'),
+    ) as HTMLAnchorElement[];
+
+    expect(links.length).toBe(2);
+    expect(links[0].getAttribute('href')).toBe('mailto:ana@fatec.sp.gov.br');
+    expect(links[0].textContent).toContain('E-mail');
+    expect(links[1].getAttribute('href')).toBe('https://linkedin.com/in/bruno');
+    expect(links[1].textContent).toContain('LinkedIn');
+  });
 });
 
 describe('VerProjeto (avaliação do professor responsável)', () => {
@@ -381,5 +400,131 @@ describe('VerProjeto (avaliação do professor responsável)', () => {
         });
         expect(component.sucessoAvaliacao()).toContain('devolvido');
         expect(component.motivoDevolucao()).toBe('Ajuste o escopo no item 2');
+      });
+
+      it('orientador pode solicitar mudança em projeto já APROVADO mesmo sem ?avaliar=1', async () => {
+        TestBed.resetTestingModule();
+        const devolver = vi.fn().mockReturnValue(
+          of({
+            ...pendente,
+            estado: 'ALTERACOES_SOLICITADAS',
+            motivoDevolucao: 'Corrija o vídeo demonstrativo',
+          }),
+        );
+
+        await TestBed.configureTestingModule({
+          imports: [VerProjeto],
+          providers: [
+            {
+              provide: ProjetoService,
+              useValue: {
+                obterProjetoPorId: vi.fn().mockReturnValue(
+                  of({
+                    ...pendente,
+                    estado: 'APROVADO',
+                    professorResponsavelId: 'prof-1',
+                    emailProfessorResponsavel: null,
+                  }),
+                ),
+                devolverProjeto: devolver,
+              },
+            },
+            {
+              provide: AuthService,
+              useValue: {
+                obterUsuarioLogado: vi.fn().mockResolvedValue({
+                  id: 'prof-1',
+                  nome: 'Prof. Helena',
+                  email: 'professor@cps.sp.gov.br',
+                  role: 'PROFESSOR',
+                }),
+              },
+            },
+            {
+              provide: ActivatedRoute,
+              useValue: {
+                snapshot: {
+                  paramMap: { get: () => 'p1' },
+                  queryParamMap: { get: () => null },
+                },
+              },
+            },
+          ],
+        }).compileComponents();
+
+        const fx = TestBed.createComponent(VerProjeto);
+        const comp = fx.componentInstance;
+        fx.detectChanges();
+        await fx.whenStable();
+        fx.detectChanges();
+
+        expect(comp.podeSolicitarMudancaPosAprovacao()).toBe(true);
+        expect((fx.nativeElement as HTMLElement).textContent).toContain(
+          'Solicitar mudança ao aluno',
+        );
+
+        comp.abrirDevolucao();
+        comp.motivoDevolucaoCampo.set('Corrija o vídeo demonstrativo');
+        comp.confirmarDevolucao();
+        await fx.whenStable();
+        fx.detectChanges();
+
+        expect(devolver).toHaveBeenCalledWith('p1', {
+          motivo: 'Corrija o vídeo demonstrativo',
+        });
+        expect(comp.sucessoAvaliacao()).toContain('e-mail');
+      });
+
+      it('outro professor não vê botão de solicitar mudança em projeto APROVADO alheio', async () => {
+        TestBed.resetTestingModule();
+        await TestBed.configureTestingModule({
+          imports: [VerProjeto],
+          providers: [
+            {
+              provide: ProjetoService,
+              useValue: {
+                obterProjetoPorId: vi.fn().mockReturnValue(
+                  of({
+                    ...pendente,
+                    estado: 'APROVADO',
+                    professorResponsavelId: 'prof-orientador',
+                    emailProfessorResponsavel: null,
+                  }),
+                ),
+              },
+            },
+            {
+              provide: AuthService,
+              useValue: {
+                obterUsuarioLogado: vi.fn().mockResolvedValue({
+                  id: 'outro-prof',
+                  nome: 'Outro Prof',
+                  email: 'outro@cps.sp.gov.br',
+                  role: 'PROFESSOR',
+                }),
+              },
+            },
+            {
+              provide: ActivatedRoute,
+              useValue: {
+                snapshot: {
+                  paramMap: { get: () => 'p1' },
+                  queryParamMap: { get: () => null },
+                },
+              },
+            },
+          ],
+        }).compileComponents();
+
+        const fx = TestBed.createComponent(VerProjeto);
+        const comp = fx.componentInstance;
+        fx.detectChanges();
+        await fx.whenStable();
+        fx.detectChanges();
+
+        expect(comp.podeSolicitarMudancaPosAprovacao()).toBe(false);
+        expect((fx.nativeElement as HTMLElement).textContent).not.toContain(
+          'Solicitar mudança ao aluno',
+        );
       });
     });

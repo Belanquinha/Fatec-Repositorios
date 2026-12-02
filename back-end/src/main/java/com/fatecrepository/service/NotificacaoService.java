@@ -122,17 +122,28 @@ public class NotificacaoService {
 
     @Transactional
     public void registrarProjetoDevolvido(Projeto projeto, String motivo) {
+        registrarProjetoDevolvido(projeto, motivo, false);
+    }
+
+    @Transactional
+    public void registrarProjetoDevolvido(Projeto projeto, String motivo, boolean estavaAprovado) {
         if (projeto == null || projeto.getAutor() == null) {
             return;
         }
         User autor = projeto.getAutor();
         String complemento = formatarMotivo(motivo);
+        String titulo = estavaAprovado
+            ? "Requisição de mudança no projeto"
+            : "Alterações solicitadas no projeto";
+        String textoBase = estavaAprovado
+            ? "O professor orientador devolveu seu projeto \"" + projeto.getTitulo() + "\" com uma requisição de mudança."
+            : "Seu projeto \"" + projeto.getTitulo() + "\" foi devolvido para ajustes.";
         criar(
             autor.getId(),
             normalizarEmail(autor.getEmail()),
             TipoNotificacao.PROJETO_DEVOLVIDO,
-            "Alterações solicitadas no projeto",
-            "Seu projeto \"" + projeto.getTitulo() + "\" foi devolvido para ajustes." + complemento,
+            titulo,
+            textoBase + complemento,
             projeto
         );
     }

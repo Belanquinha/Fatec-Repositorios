@@ -305,7 +305,29 @@
 
 .painel-rejeicao strong { display: block; margin-bottom: 0.25rem; }
 .painel-rejeicao p { margin: 0; font-size: 0.9375rem; }
+.painel-rejeicao-corpo { display: flex; flex-direction: column; gap: 0.65rem; flex: 1; }
 .icon-rejeicao { font-size: 1.4rem; color: #d97706; flex-shrink: 0; }
+
+.btn-editar-devolvido {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: fit-content;
+    margin-top: 0.25rem;
+    padding: 0.55rem 1rem;
+    background-color: #d97706;
+    color: #ffffff;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-decoration: none;
+    border-radius: 0 !important;
+}
+
+.btn-editar-devolvido:hover {
+    background-color: #b45309;
+}
 
 /* ---------- Conteúdo rico do Editor.js ---------- */
 .bloco-conteudo {

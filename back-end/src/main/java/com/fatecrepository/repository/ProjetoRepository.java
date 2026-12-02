@@ -94,6 +94,20 @@ public interface ProjetoRepository extends JpaRepository<Projeto, UUID> {
         @org.springframework.data.repository.query.Param("estado") ProjetoEstado estado
     );
 
+    @EntityGraph(attributePaths = {"instituicao", "curso", "autor"})
+    @Query(
+        "SELECT DISTINCT p FROM Projeto p " +
+        "WHERE (p.autor.id = :usuarioId AND p.estado <> :estadoExcluido) " +
+        "OR (LOWER(p.emailProfessorResponsavel) = LOWER(:email) AND p.estado = :estadoOrientado) " +
+        "ORDER BY p.criadoEm DESC"
+    )
+    List<Projeto> findMeusOuOrientadosAprovados(
+        @Param("usuarioId") UUID usuarioId,
+        @Param("email") String email,
+        @Param("estadoExcluido") ProjetoEstado estadoExcluido,
+        @Param("estadoOrientado") ProjetoEstado estadoOrientado
+    );
+
     boolean existsByTitulo(String titulo);
 
     Optional<Projeto> findByTitulo(String titulo);

@@ -17,6 +17,19 @@ public record ProjetoAvaliadoNotificacao(
     String nomeAutor,
     String nomeProfessor,
     ProjetoEstado resultado,
-    String motivo
+    String motivo,
+    boolean estavaAprovado
 ) {
+    public ProjetoAvaliadoNotificacao(
+        UUID projetoId,
+        String titulo,
+        String nomeInstituicao,
+        String emailAutor,
+        String nomeAutor,
+        String nomeProfessor,
+        ProjetoEstado resultado,
+        String motivo
+    ) {
+        this(projetoId, titulo, nomeInstituicao, emailAutor, nomeAutor, nomeProfessor, resultado, motivo, false);
+    }
 }

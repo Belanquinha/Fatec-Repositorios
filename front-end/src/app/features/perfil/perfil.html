@@ -149,6 +149,12 @@
         </div>
       </div>
 
+      @if (erroAcaoCard()) {
+        <div class="painel-neutro" role="alert">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <span>{{ erroAcaoCard() }}</span>
+        </div>
+      }
       @if (sucessoAcao()) {
         <p class="painel-sucesso" role="status">
           <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
@@ -287,9 +293,21 @@
                     (click)="abrirRejeicao(p.id)"
                   >
                     <span class="material-symbols-outlined" aria-hidden="true">remove</span>
-                                        <span>Rejeitar</span>
-                                      </button>
-                                    }
+                    <span>Rejeitar</span>
+                  </button>
+                }
+                @if (abaAtiva() === 'publicados' && isProfessor() && ehOrientador(p)) {
+                  <button
+                    type="button"
+                    class="btn btn-outline"
+                    [disabled]="processandoId() === p.id"
+                    (click)="abrirDevolucaoCard(p.id)"
+                    [attr.aria-label]="'Solicitar mudança no projeto ' + (p.titulo || '')"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">undo</span>
+                    <span>Solicitar mudança</span>
+                  </button>
+                }
                                     @if (!isProfessor() && p.estado === 'ALTERACOES_SOLICITADAS') {
                                       <a
                                         class="btn btn-primario"
@@ -339,7 +357,32 @@
                     </button>
                   </span>
                 </div>
-                              }
+              }
+              @if (devolucaoAbertaId() === p.id) {
+                <div class="rejeicao-form">
+                  <label class="rejeicao-rotulo" [for]="'devolucao-' + p.id">Requisição de mudança</label>
+                  <textarea
+                    [id]="'devolucao-' + p.id"
+                    rows="2"
+                    placeholder="Descreva o que o aluno precisa alterar e reenviar"
+                    [value]="motivosDevolucao()[p.id] || ''"
+                    (input)="onMotivoDevolucao(p.id, $any($event.target).value)"
+                  ></textarea>
+                  <span class="rejeicao-linha">
+                    <button type="button" class="btn btn-outline" (click)="fecharDevolucaoCard()">
+                      <span>Cancelar</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primario"
+                      [disabled]="processandoId() === p.id"
+                      (click)="confirmarDevolucaoCard(p.id)"
+                    >
+                      <span>{{ processandoId() === p.id ? 'Enviando…' : 'Enviar requisição' }}</span>
+                    </button>
+                  </span>
+                </div>
+              }
                             </li>
                             }
                           }

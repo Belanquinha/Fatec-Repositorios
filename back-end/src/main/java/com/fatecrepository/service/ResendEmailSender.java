@@ -171,10 +171,17 @@ public class ResendEmailSender implements NotificacaoEmailSender {
             resumo = "Seu projeto foi aprovado pelo professor responsável e já está publicado no repositório.";
             chamadaAcao = "Acesse a plataforma para visualizar a publicação:";
         } else if (n.resultado() == ProjetoEstado.ALTERACOES_SOLICITADAS) {
-            assunto = "Alterações solicitadas no seu projeto: " + titulo;
-            resumo = "Seu projeto foi devolvido pelo professor responsável para ajustes antes da aprovação.";
+            assunto = n.estavaAprovado()
+                ? "Requisição de mudança no seu projeto: " + titulo
+                : "Alterações solicitadas no seu projeto: " + titulo;
+            resumo = n.estavaAprovado()
+                ? "O professor orientador devolveu o seu projeto com uma requisição de mudança. Enquanto os ajustes não forem reenviados e aprovados novamente, o projeto fica temporariamente oculto da vitrine pública."
+                : "Seu projeto foi devolvido pelo professor responsável para ajustes antes da aprovação.";
             if (n.motivo() != null && !n.motivo().isBlank()) {
-                blocoMotivo = "<p><strong>Motivo informado pelo professor:</strong><br>"
+                String rotuloMotivo = n.estavaAprovado()
+                    ? "Requisição de mudança informada pelo professor:"
+                    : "Motivo informado pelo professor:";
+                blocoMotivo = "<p><strong>" + rotuloMotivo + "</strong><br>"
                     + escaparHtml(n.motivo().trim()) + "</p>";
             }
             chamadaAcao = "Entre na plataforma para revisar os comentários, editar e reenviar o projeto:";

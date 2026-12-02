@@ -435,4 +435,54 @@ describe('UploadProjeto (Seção 4 - Integrantes e ngModel)', () => {
     const ids = component.integrantes.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it('deve aceitar e-mail ou LinkedIn no campo de contato do integrante', async () => {
+    component.titulo = 'Projeto Contato';
+    component.descricaoCurta = 'Descrição curta';
+    component.instituicaoId = 'inst-1';
+    component.cursoId = 'curso-1';
+    component.professorEmail = 'prof@cps.sp.gov.br';
+    component.imagemCapaUrl = '/uploads/capa.png';
+    component.integrantes = [
+      { id: 1, nome: 'Ana', linkedin: 'ana@fatec.sp.gov.br' },
+      { id: 2, nome: 'Bruno', linkedin: 'https://linkedin.com/in/bruno' },
+    ];
+
+    await component.enviarParaAvaliacao();
+
+    expect(mockProjetoService.criarProjeto).toHaveBeenCalledTimes(1);
+    const payload = (mockProjetoService.criarProjeto.mock.calls[0] as any[])[0];
+    expect(payload.integrantes).toEqual([
+      { nome: 'Ana', linkLinkedin: 'ana@fatec.sp.gov.br' },
+      { nome: 'Bruno', linkLinkedin: 'https://linkedin.com/in/bruno' },
+    ]);
+  });
+
+  it('deve bloquear envio quando contato do integrante não for LinkedIn nem e-mail válido', async () => {
+    component.titulo = 'Projeto Contato Inválido';
+    component.descricaoCurta = 'Descrição curta';
+    component.instituicaoId = 'inst-1';
+    component.cursoId = 'curso-1';
+    component.professorEmail = 'prof@cps.sp.gov.br';
+    component.imagemCapaUrl = '/uploads/capa.png';
+    component.integrantes = [{ id: 1, nome: 'Ana', linkedin: 'contato-invalido' }];
+
+    await component.enviarParaAvaliacao();
+
+    expect(component.erroMensagem()).toContain('LinkedIn ou um e-mail válido');
+    expect(mockProjetoService.criarProjeto).not.toHaveBeenCalled();
+  });
+
+  it('deve adicionar palavras-chave individualmente até o limite de 4 e impedir duplicadas', () => {
+    for (const palavra of ['Angular', 'angular', 'Java', 'IA', 'TCC', 'Extra']) {
+      component.novaPalavraChave = palavra;
+      component.adicionarPalavraChave();
+    }
+
+    expect(component.palavrasChaveLista).toEqual(['Angular', 'Java', 'IA', 'TCC']);
+    expect(component.erroMensagem()).toContain('máximo 4 palavras-chave');
+
+    component.removerPalavraChave(1);
+    expect(component.palavrasChaveLista).toEqual(['Angular', 'IA', 'TCC']);
+  });
 });

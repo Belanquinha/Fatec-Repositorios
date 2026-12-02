@@ -35,7 +35,7 @@
   letter-spacing: 0.04em;
   background-color: var(--amarelo-100);
   color: var(--amarelo-900);
-  border-radius: 6px;
+  border-radius: 0;
   margin-bottom: 0.75rem;
 }
 
@@ -73,7 +73,7 @@
   padding: 1.5rem;
   background-color: var(--branco-50);
   border: 1.5px solid var(--branco-600);
-  border-radius: 14px;
+  border-radius: 0;
   cursor: pointer;
   transition: border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 }
@@ -91,7 +91,7 @@
 .modelo-icone-wrapper {
   width: 52px;
   height: 52px;
-  border-radius: 12px;
+  border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -131,7 +131,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   padding: 0.2rem 0.5rem;
-  border-radius: 999px;
+  border-radius: 0;
   background-color: var(--branco-400);
   color: var(--cinza-300);
 }
@@ -176,7 +176,7 @@
   justify-content: space-between;
   width: 100%;
   padding: 0.75rem 1rem;
-  border-radius: 10px;
+  border-radius: 0;
   font-size: 0.88rem;
   font-weight: 700;
   background-color: var(--branco-300);

@@ -200,8 +200,8 @@ public class ProjetoController {
     @PatchMapping("/{id}/devolver")
     @PreAuthorize("hasRole('PROFESSOR')")
     @Operation(summary = "Devolver projeto para alteração pelo autor",
-        description = "Devolve um projeto em AGUARDANDO_APROVACAO para ALTERACOES_SOLICITADAS com justificativa obrigatória. "
-            + "Somente o professor responsável indicado na submissão pode devolver.")
+        description = "Devolve um projeto em AGUARDANDO_APROVACAO, REENVIADO ou APROVADO para ALTERACOES_SOLICITADAS "
+            + "com justificativa obrigatória e aviso por e-mail ao aluno. Somente o professor orientador indicado na submissão pode devolver.")
     @SecurityRequirement(name = "Bearer JWT")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Projeto devolvido com motivo registrado"),

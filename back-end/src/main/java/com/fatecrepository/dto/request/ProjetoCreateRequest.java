@@ -37,6 +37,7 @@ public class ProjetoCreateRequest {
 
     private String imagemCapaUrl;
 
+    @Size(max = 4, message = "O projeto pode ter no máximo 4 palavras-chave")
     private List<String> palavrasChave;
 
     private Integer anoPublicado;

@@ -991,4 +991,79 @@ describe('Perfil — fase 2 (devolvidos, reenvio e removidos)', () => {
     comp.editarNome.set('N'.repeat(50));
     expect(comp.podeSalvarPerfil()).toBe(true);
   });
+
+  it('professor orientador pode devolver projeto já aprovado na aba "Aprovados" com requisição de mudança', async () => {
+    const devolverProjeto = vi.fn().mockReturnValue(
+      of({
+        id: 'proj-aprov-1',
+        titulo: 'TCC Robótica',
+        estado: 'ALTERACOES_SOLICITADAS',
+        motivoDevolucao: 'Ajustar referências ABNT',
+        instituicaoNome: 'Fatec Ipiranga',
+        professorResponsavelId: 'prof-1',
+      }),
+    );
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [Perfil],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            obterUsuarioLogado: vi.fn().mockResolvedValue({
+              id: 'prof-1',
+              nome: 'Prof. Orientador',
+              email: 'prof.orientador@cps.sp.gov.br',
+              role: 'PROFESSOR',
+            }),
+          },
+        },
+        {
+          provide: ProjetoService,
+          useValue: {
+            obterMeusProjetos: vi.fn().mockReturnValue(
+              of([
+                {
+                  id: 'proj-aprov-1',
+                  titulo: 'TCC Robótica',
+                  descricaoCurta: 'Robô autônomo',
+                  instituicaoNome: 'Fatec Ipiranga',
+                  estado: 'APROVADO',
+                  professorResponsavelId: 'prof-1',
+                  criadoEm: '2026-10-01T00:00:00Z',
+                },
+              ]),
+            ),
+            listarInstituicoes: vi.fn().mockReturnValue(of([])),
+            obterMeusVinculos: vi.fn().mockReturnValue(of([])),
+            listarPendentesAprovacao: vi.fn().mockReturnValue(of([])),
+            listarProjetosRemovidos: vi.fn().mockReturnValue(of([])),
+            devolverProjeto,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fx = TestBed.createComponent(Perfil);
+    const comp = fx.componentInstance;
+    await fx.whenStable();
+    fx.detectChanges();
+
+    expect(comp.totalPublicados()).toBe(1);
+    expect(fx.nativeElement.textContent).toContain('Solicitar mudança');
+
+    comp.abrirDevolucaoCard('proj-aprov-1');
+    comp.onMotivoDevolucao('proj-aprov-1', 'Ajustar referências ABNT');
+    comp.confirmarDevolucaoCard('proj-aprov-1');
+    await fx.whenStable();
+    fx.detectChanges();
+
+    expect(devolverProjeto).toHaveBeenCalledWith('proj-aprov-1', {
+      motivo: 'Ajustar referências ABNT',
+    });
+    expect(comp.totalPublicados()).toBe(0);
+    expect(comp.sucessoAcao()).toContain('e-mail');
+  });
 });

@@ -39,7 +39,7 @@
           </div>
 
           <!-- Informações Principais -->
-          <div class="flex-1">
+          <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span
                 [class.bg-amarelo-500/20]="ehProfessor()"
@@ -57,12 +57,12 @@
               </span>
             </div>
 
-            <h1 class="mt-2 text-2xl font-black text-cinza-600 sm:text-3xl dark:text-branco-500">
+            <h1 class="mt-2 break-words text-2xl font-black text-cinza-600 sm:text-3xl dark:text-branco-500">
               {{ u.nome }}
             </h1>
 
             @if (u.descricao) {
-              <p class="mt-2 max-w-2xl text-sm leading-relaxed text-cinza-400 dark:text-branco-700">
+              <p class="mt-2 max-w-2xl break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-cinza-400 dark:text-branco-700">
                 {{ u.descricao }}
               </p>
             }
